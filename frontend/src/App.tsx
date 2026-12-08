@@ -1,0 +1,40 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { Layout } from "./components/Layout";
+import { DashboardPage } from "./pages/DashboardPage";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+
+function PlaceholderPage({ title }: { title: string }) {
+  return (
+    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8">
+      <h1 className="text-2xl font-bold mb-2">{title}</h1>
+      <p className="text-slate-400">Module loading...</p>
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/challenges" element={<PlaceholderPage title="Challenges" />} />
+            <Route path="/leaderboard" element={<PlaceholderPage title="Leaderboard" />} />
+            <Route path="/tournaments" element={<PlaceholderPage title="Tournaments" />} />
+            <Route path="/teams" element={<PlaceholderPage title="Teams" />} />
+            <Route path="/ai" element={<PlaceholderPage title="AI Studio" />} />
+            <Route path="/organizations" element={<PlaceholderPage title="Organizations" />} />
+            <Route path="/billing" element={<PlaceholderPage title="Plans & Billing" />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
+
+export default App;

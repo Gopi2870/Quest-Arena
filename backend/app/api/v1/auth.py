@@ -1,0 +1,119 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    get_current_user,
+    hash_password,
+    require_roles,
+    verify_password,
+)
+from app.models.user import User, UserRole
+from app.schemas.auth import (
+    AuthResponse,
+    RefreshTokenRequest,
+    TokenResponse,
+    UserLoginRequest,
+    UserOut,
+    UserRegisterRequest,
+    UserUpdateRequest,
+)
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
+    existing = db.scalar(
+        select(User).where(or_(User.email == payload.email.lower(), User.username == payload.username))
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email or username already registered",
+        )
+
+    user = User(
+        email=payload.email.lower(),
+        username=payload.username,
+        full_name=payload.full_name,
+        hashed_password=hash_password(payload.password),
+        role=UserRole.USER,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    tokens = TokenResponse(
+        access_token=create_access_token(user.id, user.role.value),
+        refresh_token=create_refresh_token(user.id),
+    )
+    return AuthResponse(user=UserOut.model_validate(user), tokens=tokens)
+
+
+@router.post("/login", response_model=AuthResponse)
+def login(payload: UserLoginRequest, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == payload.email.lower()))
+    if not user or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated",
+        )
+
+    tokens = TokenResponse(
+        access_token=create_access_token(user.id, user.role.value),
+        refresh_token=create_refresh_token(user.id),
+    )
+    return AuthResponse(user=UserOut.model_validate(user), tokens=tokens)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+    decoded = decode_token(payload.refresh_token)
+    if decoded.get("type") != "refresh":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+    user = db.get(User, int(decoded["sub"]))
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role.value),
+        refresh_token=create_refresh_token(user.id),
+    )
+
+
+@router.get("/me", response_model=UserOut)
+def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(
+    payload: UserUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name
+    if payload.bio is not None:
+        current_user.bio = payload.bio
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.get("/users", response_model=list[UserOut])
+def list_users(
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    return list(db.scalars(select(User).order_by(User.id)).all())
