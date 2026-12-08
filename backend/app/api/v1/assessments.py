@@ -17,6 +17,7 @@ from app.models.challenge import (
 from app.models.design_review import DesignReview
 from app.models.user import User, UserRole
 from app.services.coding_sandbox import get_sandbox_provider
+from app.services.gamification_service import award_xp
 
 router = APIRouter(prefix="/assessments", tags=["Assessment Engines"])
 
@@ -146,6 +147,14 @@ def submit_design_review(
             participation.status = ParticipationStatus.COMPLETED
             participation.completed_at = datetime.now(timezone.utc)
             db.add(participation)
+        if challenge:
+            award_xp(
+                db,
+                user_id=submission.user_id,
+                amount=challenge.xp_reward,
+                reason=f"Passed design challenge: {challenge.title}",
+                reference_key=f"challenge:{challenge.id}:user:{submission.user_id}",
+            )
 
     db.commit()
     db.refresh(review)
