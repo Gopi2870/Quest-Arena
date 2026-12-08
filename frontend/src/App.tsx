@@ -11,15 +11,7 @@ import { TeamsPage } from "./pages/TeamsPage";
 import { TournamentsPage } from "./pages/TournamentsPage";
 import { AIStudioPage } from "./pages/AIStudioPage";
 import { OrganizationsPage } from "./pages/OrganizationsPage";
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8">
-      <h1 className="text-2xl font-bold mb-2">{title}</h1>
-      <p className="text-slate-400">Module loading...</p>
-    </div>
-  );
-}
+import { BillingPage } from "./pages/BillingPage";
 
 export function App() {
   return (
@@ -37,7 +29,7 @@ export function App() {
             <Route path="/teams" element={<TeamsPage />} />
             <Route path="/ai" element={<AIStudioPage />} />
             <Route path="/organizations" element={<OrganizationsPage />} />
-            <Route path="/billing" element={<PlaceholderPage title="Plans & Billing" />} />
+            <Route path="/billing" element={<BillingPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

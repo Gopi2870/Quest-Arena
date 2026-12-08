@@ -1,0 +1,148 @@
+import { useEffect, useState } from "react";
+import { CreditCard, Check } from "lucide-react";
+import { apiRequest } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+
+interface Plan {
+  tier: "free" | "pro" | "enterprise";
+  name: string;
+  price_monthly_cents: number;
+  monthly_ai_quota: number;
+  features: string[];
+}
+
+interface Subscription {
+  tier: string;
+  status: string;
+  monthly_ai_quota: number;
+}
+
+interface Invoice {
+  id: number;
+  amount_cents: number;
+  currency: string;
+  tier: string;
+  status: string;
+  created_at: string;
+}
+
+export function BillingPage() {
+  const { user } = useAuth();
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [sub, setSub] = useState<Subscription | null>(null);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [message, setMessage] = useState("");
+
+  const load = async () => {
+    const p = await apiRequest<Plan[]>("/billing/plans");
+    setPlans(p);
+    if (user) {
+      const [s, inv] = await Promise.all([
+        apiRequest<Subscription>("/billing/subscription"),
+        apiRequest<Invoice[]>("/billing/invoices"),
+      ]);
+      setSub(s);
+      setInvoices(inv);
+    }
+  };
+
+  useEffect(() => {
+    void load().catch(() => {});
+  }, [user]);
+
+  const handleCheckout = async (tier: string) => {
+    await apiRequest<Subscription>("/billing/checkout", {
+      method: "POST",
+      body: JSON.stringify({ tier }),
+    });
+    setMessage(`Switched to ${tier.toUpperCase()} plan!`);
+    await load();
+  };
+
+  const handleCancel = async () => {
+    await apiRequest<Subscription>("/billing/cancel", { method: "POST" });
+    setMessage("Subscription canceled; reverted to Free tier.");
+    await load();
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <CreditCard className="w-6 h-6 text-indigo-400" /> Plans & Billing
+          </h1>
+          <p className="text-slate-400 text-sm">Scale your AI quota, private orgs, and tournament capacity.</p>
+        </div>
+        {sub && (
+          <div className="px-4 py-2 rounded-xl bg-indigo-950/50 border border-indigo-500/40 text-sm">
+            Active Plan: <span className="font-bold uppercase text-indigo-300">{sub.tier}</span> ({sub.monthly_ai_quota} AI/mo)
+          </div>
+        )}
+      </div>
+
+      {message && <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-sm">{message}</div>}
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {plans.map((p) => {
+          const isCurrent = sub?.tier === p.tier;
+          return (
+            <div
+              key={p.tier}
+              className={`rounded-2xl p-6 border flex flex-col justify-between ${
+                isCurrent ? "bg-indigo-950/30 border-indigo-500" : "bg-slate-900 border-slate-800"
+              }`}
+            >
+              <div>
+                <div className="text-lg font-bold">{p.name}</div>
+                <div className="text-3xl font-extrabold mt-2">
+                  ${(p.price_monthly_cents / 100).toFixed(0)}
+                  <span className="text-sm font-normal text-slate-400">/mo</span>
+                </div>
+                <ul className="mt-5 space-y-2 text-sm text-slate-300">
+                  {p.features.map((f) => (
+                    <li key={f} className="flex items-center gap-2">
+                      <Check className="w-4 h-4 text-emerald-400 shrink-0" /> {f}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {user && (
+                <button
+                  onClick={() => void handleCheckout(p.tier)}
+                  disabled={isCurrent}
+                  className="mt-6 w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-semibold"
+                >
+                  {isCurrent ? "Current Plan" : `Select ${p.name}`}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {user && sub && sub.tier !== "free" && (
+        <div>
+          <button onClick={handleCancel} className="text-sm text-rose-400 hover:underline">
+            Cancel Subscription
+          </button>
+        </div>
+      )}
+
+      {invoices.length > 0 && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <h2 className="font-semibold text-lg mb-3">Billing History</h2>
+          <div className="space-y-2 text-sm">
+            {invoices.map((inv) => (
+              <div key={inv.id} className="flex justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+                <span className="capitalize">{inv.tier} Plan</span>
+                <span className="text-emerald-400 uppercase">{inv.status}</span>
+                <span className="font-semibold">${(inv.amount_cents / 100).toFixed(2)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
