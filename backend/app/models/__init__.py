@@ -1,3 +1,24 @@
+from app.models.challenge import (
+    Challenge,
+    ChallengeCategory,
+    ChallengeDifficulty,
+    ChallengeParticipation,
+    ChallengeStatus,
+    ParticipationStatus,
+    Submission,
+    SubmissionStatus,
+)
 from app.models.user import User, UserRole
 
-__all__ = ["User", "UserRole"]
+__all__ = [
+    "User",
+    "UserRole",
+    "Challenge",
+    "ChallengeCategory",
+    "ChallengeDifficulty",
+    "ChallengeStatus",
+    "ChallengeParticipation",
+    "ParticipationStatus",
+    "Submission",
+    "SubmissionStatus",
+]
