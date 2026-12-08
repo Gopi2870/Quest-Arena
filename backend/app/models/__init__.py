@@ -1,0 +1,59 @@
+from app.models.ai_log import AIInteractionLog
+from app.models.billing import Invoice, Subscription, SubscriptionStatus, SubscriptionTier
+from app.models.challenge import (
+    Challenge,
+    ChallengeCategory,
+    ChallengeDifficulty,
+    ChallengeParticipation,
+    ChallengeStatus,
+    ParticipationStatus,
+    Submission,
+    SubmissionStatus,
+)
+from app.models.design_review import DesignReview
+from app.models.gamification import Badge, UserBadge, XPTransaction
+from app.models.organization import Organization, OrganizationMember, OrgMemberRole
+from app.models.tournament import (
+    MatchStatus,
+    Team,
+    TeamMember,
+    Tournament,
+    TournamentEntry,
+    TournamentFormat,
+    TournamentMatch,
+    TournamentStatus,
+)
+from app.models.user import User, UserRole
+
+__all__ = [
+    "User",
+    "UserRole",
+    "Challenge",
+    "ChallengeCategory",
+    "ChallengeDifficulty",
+    "ChallengeStatus",
+    "ChallengeParticipation",
+    "ParticipationStatus",
+    "Submission",
+    "SubmissionStatus",
+    "DesignReview",
+    "XPTransaction",
+    "Badge",
+    "UserBadge",
+    "Team",
+    "TeamMember",
+    "Tournament",
+    "TournamentEntry",
+    "TournamentMatch",
+    "TournamentFormat",
+    "TournamentStatus",
+    "MatchStatus",
+    "AIInteractionLog",
+    "Organization",
+    "OrganizationMember",
+    "OrgMemberRole",
+    "Subscription",
+    "SubscriptionTier",
+    "SubscriptionStatus",
+    "Invoice",
+]

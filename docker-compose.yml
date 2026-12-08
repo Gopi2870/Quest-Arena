@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: questarena-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-questarena}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-questarena}
+      POSTGRES_DB: ${POSTGRES_DB:-questarena}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-questarena}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: questarena-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: questarena-backend
+    env_file:
+      - .env
+    environment:
+      SYNC_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-questarena}:${POSTGRES_PASSWORD:-questarena}@postgres:5432/${POSTGRES_DB:-questarena}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-questarena}:${POSTGRES_PASSWORD:-questarena}@postgres:5432/${POSTGRES_DB:-questarena}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: questarena-frontend
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000/api/v1
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
