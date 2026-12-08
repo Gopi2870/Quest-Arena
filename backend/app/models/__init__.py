@@ -10,6 +10,16 @@ from app.models.challenge import (
 )
 from app.models.design_review import DesignReview
 from app.models.gamification import Badge, UserBadge, XPTransaction
+from app.models.tournament import (
+    MatchStatus,
+    Team,
+    TeamMember,
+    Tournament,
+    TournamentEntry,
+    TournamentFormat,
+    TournamentMatch,
+    TournamentStatus,
+)
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -27,4 +37,12 @@ __all__ = [
     "XPTransaction",
     "Badge",
     "UserBadge",
+    "Team",
+    "TeamMember",
+    "Tournament",
+    "TournamentEntry",
+    "TournamentMatch",
+    "TournamentFormat",
+    "TournamentStatus",
+    "MatchStatus",
 ]
