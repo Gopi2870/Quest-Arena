@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -108,7 +108,7 @@ def checkout_plan(
     sub.provider = settings.BILLING_PROVIDER
     sub.external_subscription_id = f"sub_{uuid.uuid4().hex[:12]}"
     sub.monthly_ai_quota = int(plan["monthly_ai_quota"])
-    sub.current_period_end = datetime.now(timezone.utc) + timedelta(days=30)
+    sub.current_period_end = datetime.now(UTC) + timedelta(days=30)
     db.add(sub)
 
     if int(plan["price_monthly_cents"]) > 0:
