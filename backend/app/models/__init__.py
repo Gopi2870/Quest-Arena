@@ -8,6 +8,7 @@ from app.models.challenge import (
     Submission,
     SubmissionStatus,
 )
+from app.models.design_review import DesignReview
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "ParticipationStatus",
     "Submission",
     "SubmissionStatus",
+    "DesignReview",
 ]
