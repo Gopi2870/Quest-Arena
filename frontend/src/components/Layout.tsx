@@ -1,50 +1,70 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { Trophy, Swords, Award, Users, Building2, CreditCard, Sparkles, LogOut, LayoutDashboard } from "lucide-react";
+import {
+  Trophy,
+  Swords,
+  Award,
+  Users,
+  Building2,
+  CreditCard,
+  Sparkles,
+  LogOut,
+  LayoutDashboard,
+  Radio,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const navItems = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/challenges", label: "Challenges", icon: Swords },
-  { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
+  { to: "/", label: "Command Deck", icon: LayoutDashboard },
+  { to: "/arena", label: "Live Arena", icon: Radio, live: true },
+  { to: "/challenges", label: "Quests", icon: Swords },
+  { to: "/leaderboard", label: "Hall of Fame", icon: Trophy },
   { to: "/tournaments", label: "Tournaments", icon: Award },
-  { to: "/teams", label: "Teams", icon: Users },
-  { to: "/ai", label: "AI Studio", icon: Sparkles },
-  { to: "/organizations", label: "Organizations", icon: Building2 },
-  { to: "/billing", label: "Plans", icon: CreditCard },
+  { to: "/teams", label: "Squads", icon: Users },
+  { to: "/organizations", label: "Guilds", icon: Building2 },
+  { to: "/billing", label: "Arena Pass", icon: CreditCard },
+  { to: "/ai", label: "Coach", icon: Sparkles },
 ];
 
 export function Layout() {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const xpProgress = user ? Math.min(100, Math.round(((user.xp % 500) / 500) * 100)) : 0;
 
   return (
     <div className="min-h-screen flex bg-slate-950 text-slate-100">
-      <aside className="w-64 border-r border-slate-800 bg-slate-900/60 p-4 flex flex-col">
-        <Link to="/" className="flex items-center gap-2 px-2 py-3 mb-6">
-          <div className="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white">
+      <aside className="w-64 border-r border-slate-800 bg-slate-900/70 p-4 flex flex-col">
+        <Link to="/" className="flex items-center gap-2.5 px-2 py-3 mb-6">
+          <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-rose-500 to-indigo-600 flex items-center justify-center font-black text-white shadow-lg">
             QA
           </div>
           <div>
-            <div className="font-bold text-lg leading-none">QuestArena</div>
-            <div className="text-xs text-slate-400">Skill & AI Platform</div>
+            <div className="font-extrabold text-lg leading-none tracking-tight">QuestArena</div>
+            <div className="text-[11px] text-rose-400 font-semibold uppercase tracking-wider">Live Skill Battle</div>
           </div>
         </Link>
 
         <nav className="space-y-1 flex-1">
-          {navItems.map(({ to, label, icon: Icon }) => {
+          {navItems.map(({ to, label, icon: Icon, live }) => {
             const active = location.pathname === to || (to !== "/" && location.pathname.startsWith(to));
             return (
               <Link
                 key={to}
                 to={to}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+                className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                   active
                     ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/30"
                     : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                {label}
+                <span className="flex items-center gap-3">
+                  <Icon className={`w-4 h-4 ${live ? "text-rose-400 animate-pulse" : ""}`} />
+                  {label}
+                </span>
+                {live && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">
+                    LIVE
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -52,11 +72,15 @@ export function Layout() {
 
         {user ? (
           <div className="pt-4 border-t border-slate-800 space-y-3">
-            <div className="px-2">
-              <div className="text-sm font-semibold truncate">{user.username}</div>
-              <div className="text-xs text-indigo-400">
-                Lvl {user.level} • {user.xp} XP
+            <div className="px-2 space-y-1.5">
+              <div className="flex items-center justify-between text-sm font-semibold">
+                <span className="truncate">{user.username}</span>
+                <span className="text-xs text-amber-400">LVL {user.level}</span>
               </div>
+              <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-indigo-500 to-rose-500" style={{ width: `${xpProgress}%` }} />
+              </div>
+              <div className="text-[11px] text-slate-400">{user.xp} XP • {user.streak_days}d streak</div>
             </div>
             <button
               onClick={logout}

@@ -1,15 +1,33 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.core.database import SessionLocal
+from app.services.seed_service import ensure_seed_data
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db = SessionLocal()
+    try:
+        ensure_seed_data(db)
+    except Exception:
+        pass
+    finally:
+        db.close()
+    yield
+
 
 app = FastAPI(
     title=settings.APP_NAME,
     version="1.0.0",
-    description="QuestArena - Competitive Skill, Assessment, Tournament & AI Intelligence Platform",
+    description="QuestArena - Real-Time Competitive Skill & Tournament Arena",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

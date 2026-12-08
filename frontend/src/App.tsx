@@ -12,6 +12,7 @@ import { TournamentsPage } from "./pages/TournamentsPage";
 import { AIStudioPage } from "./pages/AIStudioPage";
 import { OrganizationsPage } from "./pages/OrganizationsPage";
 import { BillingPage } from "./pages/BillingPage";
+import { LiveArenaPage } from "./pages/LiveArenaPage";
 
 export function App() {
   return (
@@ -20,6 +21,7 @@ export function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/arena" element={<LiveArenaPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/challenges" element={<ChallengesPage />} />

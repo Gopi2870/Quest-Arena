@@ -1,26 +1,49 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Swords, Trophy, Sparkles, Flame } from "lucide-react";
+import { Swords, Trophy, Flame, Radio, Zap } from "lucide-react";
+import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import type { Challenge } from "./ChallengesPage";
+
+interface ArenaRoomSummary {
+  code: string;
+  title: string;
+  status: string;
+  player_count: number;
+}
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const [rooms, setRooms] = useState<ArenaRoomSummary[]>([]);
+  const [quests, setQuests] = useState<Challenge[]>([]);
+
+  useEffect(() => {
+    void apiRequest<ArenaRoomSummary[]>("/arena/rooms").then(setRooms).catch(() => {});
+    void apiRequest<Challenge[]>("/challenges").then((d) => setQuests(d.slice(0, 3))).catch(() => {});
+  }, []);
 
   return (
     <div className="space-y-8">
-      <div className="bg-gradient-to-r from-indigo-900/50 via-slate-900 to-purple-900/40 border border-indigo-500/30 rounded-2xl p-8">
-        <h1 className="text-3xl font-bold mb-2">
-          {user ? `Welcome back, ${user.full_name || user.username}` : "Welcome to QuestArena"}
+      <div className="bg-gradient-to-r from-rose-950/60 via-slate-900 to-indigo-950/60 border border-rose-500/30 rounded-2xl p-8">
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-300 mb-3">
+          <Radio className="w-3.5 h-3.5 animate-pulse" /> Season 1 Live
+        </div>
+        <h1 className="text-3xl font-extrabold mb-2">
+          {user ? `Ready for Battle, ${user.full_name || user.username}?` : "Enter the QuestArena"}
         </h1>
         <p className="text-slate-300 max-w-2xl">
-          Master coding sandboxes, timed quizzes, aptitude assessments, and design critiques. Climb the global
-          leaderboard, join team tournaments, and unlock AI-powered coaching.
+          Jump into real-time multiplayer WebSocket blitzes, conquer coding boss battles, race timed aptitude sprints,
+          and climb the global Hall of Fame.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/challenges" className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm">
-            Explore Challenges
+          <Link to="/arena" className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 font-bold text-sm">
+            Enter Live Arena
           </Link>
-          <Link to="/tournaments" className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium text-sm">
-            View Tournaments
+          <Link to="/challenges" className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-sm">
+            Play Quests
+          </Link>
+          <Link to="/tournaments" className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-medium text-sm">
+            Tournaments
           </Link>
         </div>
       </div>
@@ -35,26 +58,53 @@ export function DashboardPage() {
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
           <div className="flex items-center justify-between text-slate-400 text-sm mb-2">
-            <span>Current Level</span>
-            <Sparkles className="w-4 h-4 text-indigo-400" />
+            <span>Player Level</span>
+            <Zap className="w-4 h-4 text-indigo-400" />
           </div>
           <div className="text-2xl font-bold">Level {user ? user.level : 1}</div>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
           <div className="flex items-center justify-between text-slate-400 text-sm mb-2">
-            <span>Active Streak</span>
+            <span>Win Streak</span>
             <Flame className="w-4 h-4 text-orange-400" />
           </div>
           <div className="text-2xl font-bold">{user ? user.streak_days : 0} days</div>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
           <div className="flex items-center justify-between text-slate-400 text-sm mb-2">
-            <span>Categories</span>
-            <Swords className="w-4 h-4 text-emerald-400" />
+            <span>Live Rooms</span>
+            <Swords className="w-4 h-4 text-rose-400" />
           </div>
-          <div className="text-2xl font-bold">4 Arenas</div>
+          <div className="text-2xl font-bold">{rooms.length} Active</div>
         </div>
       </div>
+
+      {quests.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">Featured Quests</h2>
+            <Link to="/challenges" className="text-sm text-indigo-400 hover:underline">
+              View All
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {quests.map((q) => (
+              <Link
+                key={q.id}
+                to={`/challenges/${q.id}`}
+                className="bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-xl p-5 transition"
+              >
+                <div className="flex justify-between text-xs text-slate-400 uppercase mb-2">
+                  <span>{q.category}</span>
+                  <span className="text-amber-400 font-bold">{q.xp_reward} XP</span>
+                </div>
+                <div className="font-bold text-lg">{q.title}</div>
+                <p className="text-xs text-slate-400 mt-1 line-clamp-2">{q.description}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
