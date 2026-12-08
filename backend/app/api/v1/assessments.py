@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -128,7 +129,7 @@ def submit_design_review(
     submission.score = agg_score
     submission.passed = agg_score >= 60.0
     submission.status = SubmissionStatus.REVIEWED
-    submission.graded_at = datetime.now(timezone.utc)
+    submission.graded_at = datetime.now(UTC)
     submission.feedback = {
         "review_count": len(all_reviews),
         "latest_comments": payload.comments,
@@ -145,7 +146,7 @@ def submit_design_review(
         )
         if participation:
             participation.status = ParticipationStatus.COMPLETED
-            participation.completed_at = datetime.now(timezone.utc)
+            participation.completed_at = datetime.now(UTC)
             db.add(participation)
         if challenge:
             award_xp(

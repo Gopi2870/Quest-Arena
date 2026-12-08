@@ -1,6 +1,7 @@
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -245,17 +246,17 @@ def submit_to_challenge(
     if challenge.category == ChallengeCategory.CODING:
         score, passed, feedback = evaluate_coding_submission(challenge.config, payload.payload)
         sub_status = SubmissionStatus.GRADED
-        graded_at = datetime.now(timezone.utc)
+        graded_at = datetime.now(UTC)
     elif challenge.category in (ChallengeCategory.QUIZ, ChallengeCategory.APTITUDE):
         score, passed, feedback = evaluate_quiz_submission(challenge.config, payload.payload)
         sub_status = SubmissionStatus.GRADED
-        graded_at = datetime.now(timezone.utc)
+        graded_at = datetime.now(UTC)
     elif challenge.category == ChallengeCategory.DESIGN:
         feedback = {"message": "Awaiting reviewer rubric evaluation."}
 
     if passed:
         participation.status = ParticipationStatus.COMPLETED
-        participation.completed_at = datetime.now(timezone.utc)
+        participation.completed_at = datetime.now(UTC)
         db.add(participation)
         award_xp(
             db,

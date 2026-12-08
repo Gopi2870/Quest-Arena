@@ -8,7 +8,7 @@ def _reg(client, email, username):
 
 def test_xp_award_idempotency_badges_and_leaderboard(client):
     h1 = _reg(client, "champ@questarena.dev", "champ")
-    h2 = _reg(client, "runner@questarena.dev", "runner")
+    _reg(client, "runner@questarena.dev", "runner")
 
     ch = client.post(
         "/api/v1/challenges",
