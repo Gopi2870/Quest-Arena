@@ -10,6 +10,7 @@ import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { TeamsPage } from "./pages/TeamsPage";
 import { TournamentsPage } from "./pages/TournamentsPage";
 import { AIStudioPage } from "./pages/AIStudioPage";
+import { OrganizationsPage } from "./pages/OrganizationsPage";
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
@@ -35,7 +36,7 @@ export function App() {
             <Route path="/tournaments" element={<TournamentsPage />} />
             <Route path="/teams" element={<TeamsPage />} />
             <Route path="/ai" element={<AIStudioPage />} />
-            <Route path="/organizations" element={<PlaceholderPage title="Organizations" />} />
+            <Route path="/organizations" element={<OrganizationsPage />} />
             <Route path="/billing" element={<PlaceholderPage title="Plans & Billing" />} />
           </Route>
         </Routes>
