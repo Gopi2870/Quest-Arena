@@ -1,0 +1,396 @@
+import math
+import uuid
+from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.tournament import (
+    MatchStatus,
+    Team,
+    TeamMember,
+    Tournament,
+    TournamentEntry,
+    TournamentFormat,
+    TournamentMatch,
+    TournamentStatus,
+)
+from app.models.user import User, UserRole
+from app.services.gamification_service import award_xp
+
+router = APIRouter(tags=["Teams & Tournaments"])
+
+
+class TeamCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+class TeamJoinRequest(BaseModel):
+    invite_code: str
+
+
+class TeamOut(BaseModel):
+    id: int
+    name: str
+    invite_code: str
+    captain_id: int
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TournamentCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: str = ""
+    format: TournamentFormat = TournamentFormat.SINGLE_ELIMINATION
+    max_teams: int = Field(default=16, ge=2, le=64)
+    xp_prize: int = Field(default=500, ge=50, le=10000)
+    organization_id: int | None = None
+
+
+class TournamentRegisterRequest(BaseModel):
+    team_id: int
+
+
+class MatchResultRequest(BaseModel):
+    winner_team_id: int
+    score_a: int = 0
+    score_b: int = 0
+
+
+class MatchOut(BaseModel):
+    id: int
+    round_number: int
+    match_order: int
+    team_a_id: int | None
+    team_b_id: int | None
+    winner_team_id: int | None
+    score_a: int
+    score_b: int
+    status: MatchStatus
+
+    model_config = {"from_attributes": True}
+
+
+class TournamentOut(BaseModel):
+    id: int
+    title: str
+    description: str
+    format: TournamentFormat
+    status: TournamentStatus
+    max_teams: int
+    xp_prize: int
+    creator_id: int
+    organization_id: int | None
+    winner_team_id: int | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TournamentDetailOut(TournamentOut):
+    entries: list[int] = Field(default_factory=list)
+    matches: list[MatchOut] = Field(default_factory=list)
+
+
+# --- Teams ---
+
+
+@router.post("/teams", response_model=TeamOut, status_code=status.HTTP_201_CREATED)
+def create_team(
+    payload: TeamCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    existing = db.scalar(select(Team).where(Team.name == payload.name))
+    if existing:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Team name already taken")
+    team = Team(
+        name=payload.name,
+        invite_code=uuid.uuid4().hex[:8].upper(),
+        captain_id=current_user.id,
+    )
+    db.add(team)
+    db.flush()
+    db.add(TeamMember(team_id=team.id, user_id=current_user.id))
+    db.commit()
+    db.refresh(team)
+    return team
+
+
+@router.post("/teams/join", response_model=TeamOut)
+def join_team(
+    payload: TeamJoinRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    team = db.scalar(select(Team).where(Team.invite_code == payload.invite_code.strip().upper()))
+    if not team:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid invite code")
+    already = db.scalar(
+        select(TeamMember).where(TeamMember.team_id == team.id, TeamMember.user_id == current_user.id)
+    )
+    if not already:
+        db.add(TeamMember(team_id=team.id, user_id=current_user.id))
+        db.commit()
+    return team
+
+
+@router.get("/teams/my", response_model=list[TeamOut])
+def my_teams(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    stmt = (
+        select(Team)
+        .join(TeamMember, TeamMember.team_id == Team.id)
+        .where(TeamMember.user_id == current_user.id)
+        .order_by(Team.created_at.desc())
+    )
+    return list(db.scalars(stmt).all())
+
+
+@router.get("/teams", response_model=list[TeamOut])
+def list_teams(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Team).order_by(Team.created_at.desc())).all())
+
+
+# --- Tournaments ---
+
+
+@router.get("/tournaments", response_model=list[TournamentOut])
+def list_tournaments(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Tournament).order_by(Tournament.created_at.desc())).all())
+
+
+@router.post("/tournaments", response_model=TournamentOut, status_code=status.HTTP_201_CREATED)
+def create_tournament(
+    payload: TournamentCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    tournament = Tournament(
+        title=payload.title,
+        description=payload.description,
+        format=payload.format,
+        max_teams=payload.max_teams,
+        xp_prize=payload.xp_prize,
+        creator_id=current_user.id,
+        organization_id=payload.organization_id,
+    )
+    db.add(tournament)
+    db.commit()
+    db.refresh(tournament)
+    return tournament
+
+
+@router.get("/tournaments/{tournament_id}", response_model=TournamentDetailOut)
+def get_tournament(tournament_id: int, db: Session = Depends(get_db)):
+    t = db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found")
+    entries = list(
+        db.scalars(
+            select(TournamentEntry.team_id)
+            .where(TournamentEntry.tournament_id == tournament_id)
+            .order_by(TournamentEntry.seed.asc())
+        ).all()
+    )
+    matches = list(
+        db.scalars(
+            select(TournamentMatch)
+            .where(TournamentMatch.tournament_id == tournament_id)
+            .order_by(TournamentMatch.round_number.asc(), TournamentMatch.match_order.asc())
+        ).all()
+    )
+    return TournamentDetailOut(
+        **TournamentOut.model_validate(t).model_dump(),
+        entries=entries,
+        matches=[MatchOut.model_validate(m) for m in matches],
+    )
+
+
+@router.post("/tournaments/{tournament_id}/register", status_code=status.HTTP_201_CREATED)
+def register_team(
+    tournament_id: int,
+    payload: TournamentRegisterRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    t = db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found")
+    if t.status != TournamentStatus.REGISTRATION:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tournament registration is closed")
+
+    member = db.scalar(
+        select(TeamMember).where(TeamMember.team_id == payload.team_id, TeamMember.user_id == current_user.id)
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You must be a member of the team")
+
+    existing_entries = list(
+        db.scalars(select(TournamentEntry).where(TournamentEntry.tournament_id == tournament_id)).all()
+    )
+    if any(e.team_id == payload.team_id for e in existing_entries):
+        return {"status": "already_registered"}
+    if len(existing_entries) >= t.max_teams:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tournament is full")
+
+    entry = TournamentEntry(
+        tournament_id=tournament_id,
+        team_id=payload.team_id,
+        seed=len(existing_entries) + 1,
+    )
+    db.add(entry)
+    db.commit()
+    return {"status": "registered", "seed": entry.seed}
+
+
+@router.post("/tournaments/{tournament_id}/start", response_model=list[MatchOut])
+def start_tournament(
+    tournament_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    t = db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found")
+    if t.creator_id != current_user.id and current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only tournament creator or admin can start")
+    if t.status != TournamentStatus.REGISTRATION:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tournament already started")
+
+    entries = list(
+        db.scalars(
+            select(TournamentEntry)
+            .where(TournamentEntry.tournament_id == tournament_id)
+            .order_by(TournamentEntry.seed.asc())
+        ).all()
+    )
+    if len(entries) < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least 2 teams required to start")
+
+    team_ids = [e.team_id for e in entries]
+    matches: list[TournamentMatch] = []
+
+    if t.format == TournamentFormat.ROUND_ROBIN:
+        order = 1
+        for i in range(len(team_ids)):
+            for j in range(i + 1, len(team_ids)):
+                matches.append(
+                    TournamentMatch(
+                        tournament_id=tournament_id,
+                        round_number=1,
+                        match_order=order,
+                        team_a_id=team_ids[i],
+                        team_b_id=team_ids[j],
+                    )
+                )
+                order += 1
+    else:
+        # Single elimination bracket padded to power of 2
+        bracket_size = 2 ** math.ceil(math.log2(len(team_ids)))
+        padded: list[int | None] = team_ids + [None] * (bracket_size - len(team_ids))
+        num_rounds = int(math.log2(bracket_size))
+        for r in range(1, num_rounds + 1):
+            num_matches = bracket_size // (2**r)
+            for m_idx in range(num_matches):
+                if r == 1:
+                    ta = padded[2 * m_idx]
+                    tb = padded[2 * m_idx + 1]
+                    if ta is not None and tb is None:
+                        match = TournamentMatch(
+                            tournament_id=tournament_id,
+                            round_number=1,
+                            match_order=m_idx + 1,
+                            team_a_id=ta,
+                            team_b_id=None,
+                            winner_team_id=ta,
+                            status=MatchStatus.COMPLETED,
+                        )
+                    else:
+                        match = TournamentMatch(
+                            tournament_id=tournament_id,
+                            round_number=1,
+                            match_order=m_idx + 1,
+                            team_a_id=ta,
+                            team_b_id=tb,
+                        )
+                else:
+                    match = TournamentMatch(
+                        tournament_id=tournament_id,
+                        round_number=r,
+                        match_order=m_idx + 1,
+                    )
+                matches.append(match)
+
+    for m in matches:
+        db.add(m)
+    t.status = TournamentStatus.ACTIVE
+    db.add(t)
+    db.commit()
+    for m in matches:
+        db.refresh(m)
+    return matches
+
+
+@router.post("/tournaments/{tournament_id}/matches/{match_id}/result", response_model=MatchOut)
+def report_match_result(
+    tournament_id: int,
+    match_id: int,
+    payload: MatchResultRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    t = db.get(Tournament, tournament_id)
+    match = db.get(TournamentMatch, match_id)
+    if not t or not match or match.tournament_id != tournament_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Match not found")
+    if t.creator_id != current_user.id and current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only tournament creator or admin can report")
+    if payload.winner_team_id not in (match.team_a_id, match.team_b_id):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Winner must be one of the match teams")
+
+    match.winner_team_id = payload.winner_team_id
+    match.score_a = payload.score_a
+    match.score_b = payload.score_b
+    match.status = MatchStatus.COMPLETED
+    db.add(match)
+    db.flush()
+
+    if t.format == TournamentFormat.SINGLE_ELIMINATION:
+        next_order = math.ceil(match.match_order / 2)
+        next_match = db.scalar(
+            select(TournamentMatch).where(
+                TournamentMatch.tournament_id == tournament_id,
+                TournamentMatch.round_number == match.round_number + 1,
+                TournamentMatch.match_order == next_order,
+            )
+        )
+        if next_match:
+            if match.match_order % 2 == 1:
+                next_match.team_a_id = payload.winner_team_id
+            else:
+                next_match.team_b_id = payload.winner_team_id
+            db.add(next_match)
+        else:
+            # Final match completed!
+            t.status = TournamentStatus.COMPLETED
+            t.winner_team_id = payload.winner_team_id
+            db.add(t)
+            member_ids = list(
+                db.scalars(select(TeamMember.user_id).where(TeamMember.team_id == payload.winner_team_id)).all()
+            )
+            for uid in member_ids:
+                award_xp(
+                    db,
+                    user_id=uid,
+                    amount=t.xp_prize,
+                    reason=f"Won tournament: {t.title}",
+                    reference_key=f"tournament:{t.id}:user:{uid}",
+                )
+
+    db.commit()
+    db.refresh(match)
+    return match
