@@ -11,6 +11,7 @@ from app.models.challenge import (
 from app.models.design_review import DesignReview
 from app.models.ai_log import AIInteractionLog
 from app.models.gamification import Badge, UserBadge, XPTransaction
+from app.models.organization import Organization, OrganizationMember, OrgMemberRole
 from app.models.tournament import (
     MatchStatus,
     Team,
@@ -47,4 +48,7 @@ __all__ = [
     "TournamentStatus",
     "MatchStatus",
     "AIInteractionLog",
+    "Organization",
+    "OrganizationMember",
+    "OrgMemberRole",
 ]
