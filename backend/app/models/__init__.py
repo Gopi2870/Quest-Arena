@@ -9,6 +9,7 @@ from app.models.challenge import (
     SubmissionStatus,
 )
 from app.models.design_review import DesignReview
+from app.models.ai_log import AIInteractionLog
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.tournament import (
     MatchStatus,
@@ -45,4 +46,5 @@ __all__ = [
     "TournamentFormat",
     "TournamentStatus",
     "MatchStatus",
+    "AIInteractionLog",
 ]
