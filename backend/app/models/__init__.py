@@ -9,6 +9,7 @@ from app.models.challenge import (
     SubmissionStatus,
 )
 from app.models.design_review import DesignReview
+from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -23,4 +24,7 @@ __all__ = [
     "Submission",
     "SubmissionStatus",
     "DesignReview",
+    "XPTransaction",
+    "Badge",
+    "UserBadge",
 ]

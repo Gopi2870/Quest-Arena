@@ -27,6 +27,7 @@ from app.schemas.challenge import (
     SubmissionOut,
 )
 from app.services.coding_sandbox import evaluate_coding_submission
+from app.services.gamification_service import award_xp
 from app.services.quiz_engine import evaluate_quiz_submission
 
 router = APIRouter(prefix="/challenges", tags=["Challenges"])
@@ -256,6 +257,13 @@ def submit_to_challenge(
         participation.status = ParticipationStatus.COMPLETED
         participation.completed_at = datetime.now(timezone.utc)
         db.add(participation)
+        award_xp(
+            db,
+            user_id=current_user.id,
+            amount=challenge.xp_reward,
+            reason=f"Completed challenge: {challenge.title}",
+            reference_key=f"challenge:{challenge.id}:user:{current_user.id}",
+        )
 
     submission = Submission(
         challenge_id=challenge_id,
