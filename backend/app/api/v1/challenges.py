@@ -1,5 +1,6 @@
 import re
 import uuid
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -25,6 +26,8 @@ from app.schemas.challenge import (
     SubmissionCreate,
     SubmissionOut,
 )
+from app.services.coding_sandbox import evaluate_coding_submission
+from app.services.quiz_engine import evaluate_quiz_submission
 
 router = APIRouter(prefix="/challenges", tags=["Challenges"])
 
@@ -232,13 +235,39 @@ def submit_to_challenge(
         )
         db.add(participation)
 
+    score = 0.0
+    passed = False
+    sub_status = SubmissionStatus.PENDING
+    feedback: dict = {}
+    graded_at = None
+
+    if challenge.category == ChallengeCategory.CODING:
+        score, passed, feedback = evaluate_coding_submission(challenge.config, payload.payload)
+        sub_status = SubmissionStatus.GRADED
+        graded_at = datetime.now(timezone.utc)
+    elif challenge.category in (ChallengeCategory.QUIZ, ChallengeCategory.APTITUDE):
+        score, passed, feedback = evaluate_quiz_submission(challenge.config, payload.payload)
+        sub_status = SubmissionStatus.GRADED
+        graded_at = datetime.now(timezone.utc)
+    elif challenge.category == ChallengeCategory.DESIGN:
+        feedback = {"message": "Awaiting reviewer rubric evaluation."}
+
+    if passed:
+        participation.status = ParticipationStatus.COMPLETED
+        participation.completed_at = datetime.now(timezone.utc)
+        db.add(participation)
+
     submission = Submission(
         challenge_id=challenge_id,
         user_id=current_user.id,
         category=challenge.category,
         payload=payload.payload,
-        status=SubmissionStatus.PENDING,
+        score=score,
+        passed=passed,
+        status=sub_status,
+        feedback=feedback,
         attempt_number=attempts + 1,
+        graded_at=graded_at,
     )
     db.add(submission)
     db.commit()
