@@ -2,7 +2,14 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 1 Foundation & 15K Milestone
+## [Unreleased] - Phase 2 Authentication & Identity
+- Added `EmailVerificationToken`, `PasswordResetToken`, `UserMFA`, `LoginHistory`, and `users.email_verified` in `backend/app/models/auth_ext.py` and migration `0022_auth_identity_v2`.
+- Added `/api/v1/auth/verify-email/*`, `/api/v1/auth/password-reset/*`, `/api/v1/auth/mfa/*`, and `/api/v1/auth/login-history` in `backend/app/api/v1/auth_identity.py`.
+- Updated `backend/app/api/v1/auth.py` to record persistent `LoginHistory` entries on successful and failed logins.
+- Integrated email verification, TOTP MFA setup/toggle, and login history UI into `frontend/src/pages/SettingsPage.tsx`.
+- Added `backend/tests/test_auth_identity_v2.py` (40 backend tests passing).
+
+## [v2.2.0] - Phase 1 Foundation & 15K Milestone
 - Added structured domain exception hierarchy (`QuestArenaError`, `NotFoundError`, `ConflictError`, `ForbiddenError`, `ValidationDomainError`, `RateLimitExceededError`, `ExternalServiceError`) and global FastAPI exception handlers in `backend/app/core/exceptions.py`.
 - Added shared `PaginationParams`, `PaginationMeta`, `PaginatedResponse`, `MessageResponse`, and `paginate_query` helpers in `backend/app/core/responses.py`.
 - Added `X-Request-ID`, `X-Process-Time-Ms`, `Permissions-Policy`, `X-XSS-Protection`, `Cache-Control: no-store` on `/api/v1/auth`, and OpenAPI tag metadata in `backend/app/main.py`.

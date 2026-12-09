@@ -1,7 +1,14 @@
 from app.models.ai_ext import AIFeedbackRating, AIMentorMessage, LearningPath, PromptTemplate
 from app.models.ai_log import AIInteractionLog
 from app.models.audit import AuditLog
-from app.models.auth_ext import UserAPIKey, UserSession
+from app.models.auth_ext import (
+    EmailVerificationToken,
+    LoginHistory,
+    PasswordResetToken,
+    UserAPIKey,
+    UserMFA,
+    UserSession,
+)
 from app.models.billing import Invoice, Subscription, SubscriptionStatus, SubscriptionTier
 from app.models.certificate import Certificate
 from app.models.challenge import (
@@ -86,6 +93,10 @@ __all__ = [
     "NotificationPreference",
     "UserSession",
     "UserAPIKey",
+    "EmailVerificationToken",
+    "PasswordResetToken",
+    "UserMFA",
+    "LoginHistory",
     "ChallengeBookmark",
     "ChallengeComment",
     "SubmissionExecutionJob",
