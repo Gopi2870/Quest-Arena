@@ -32,6 +32,7 @@ from app.api.v1 import (
     snippets,
     solutions,
     study_rooms,
+    teams_v10,
     tournaments,
     tournaments_v9,
     users,
@@ -66,6 +67,7 @@ api_router.include_router(assessments.router)
 api_router.include_router(gamification.router)
 api_router.include_router(gamification_v8.router)
 api_router.include_router(tournaments.router)
+api_router.include_router(teams_v10.router)
 api_router.include_router(tournaments_v9.router)
 api_router.include_router(ai.router)
 api_router.include_router(ai_advanced.router)
