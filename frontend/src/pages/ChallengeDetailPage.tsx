@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Play, CheckCircle2, Clock } from "lucide-react";
+import { Bookmark, CheckCircle2, Clock, MessageSquare, Play, ThumbsUp, BookOpen } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
 import { useAuth } from "../context/AuthContext";
 import type { Challenge } from "./ChallengesPage";
 
@@ -24,25 +26,43 @@ interface QuizQuestion {
   points?: number;
 }
 
+interface CommentItem {
+  id: number;
+  user_id: number;
+  body: string;
+  upvotes: number;
+  created_at: string;
+}
+
+interface SolutionItem {
+  id: number;
+  title: string;
+  language: string;
+  code_or_notes: string;
+  complexity_notes: string;
+  upvotes: number;
+}
+
 export function ChallengeDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [solutions, setSolutions] = useState<SolutionItem[]>([]);
+  const [bookmarked, setBookmarked] = useState(false);
+  const [commentBody, setCommentBody] = useState("");
+  const [solTitle, setSolTitle] = useState("");
+  const [solBody, setSolBody] = useState("");
   const [registered, setRegistered] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Coding state
   const [language, setLanguage] = useState("python");
   const [code, setCode] = useState("print(input())\n");
   const [stdin, setStdin] = useState("");
   const [runOutput, setRunOutput] = useState<{ stdout: string; stderr: string; runtime_ms: number } | null>(null);
-
-  // Quiz / Aptitude state
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
-
-  // Design state
   const [designUrl, setDesignUrl] = useState("");
   const [designNotes, setDesignNotes] = useState("");
   const [reviewSubmissionId, setReviewSubmissionId] = useState<number | null>(null);
@@ -60,6 +80,8 @@ export function ChallengeDetailPage() {
         }
       })
       .catch(() => {});
+    void apiRequest<CommentItem[]>(`/challenges/${id}/comments`).then(setComments).catch(() => {});
+    void apiRequest<SolutionItem[]>(`/solutions/challenge/${id}`).then(setSolutions).catch(() => {});
     if (user) {
       void apiRequest<Submission[]>(`/challenges/${id}/submissions`).then(setSubmissions).catch(() => {});
     }
@@ -76,6 +98,40 @@ export function ChallengeDetailPage() {
     await apiRequest(`/challenges/${id}/register`, { method: "POST" });
     setRegistered(true);
     setMessage("Enrolled in challenge!");
+  };
+
+  const handleBookmark = async () => {
+    if (!id) return;
+    const res = await apiRequest<{ bookmarked: boolean }>(`/challenges/${id}/bookmark`, { method: "POST" });
+    setBookmarked(res.bookmarked);
+  };
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || !commentBody.trim()) return;
+    const c = await apiRequest<CommentItem>(`/challenges/${id}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body: commentBody }),
+    });
+    setComments((prev) => [c, ...prev]);
+    setCommentBody("");
+  };
+
+  const handleUpvoteComment = async (cid: number) => {
+    const updated = await apiRequest<CommentItem>(`/challenges/comments/${cid}/upvote`, { method: "POST" });
+    setComments((prev) => prev.map((c) => (c.id === cid ? updated : c)));
+  };
+
+  const handlePublishSolution = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id) return;
+    const sol = await apiRequest<SolutionItem>(`/solutions/challenge/${id}`, {
+      method: "POST",
+      body: JSON.stringify({ title: solTitle, language, code_or_notes: solBody }),
+    });
+    setSolutions((prev) => [sol, ...prev]);
+    setSolTitle("");
+    setSolBody("");
   };
 
   const handleDryRun = async () => {
@@ -154,6 +210,9 @@ export function ChallengeDetailPage() {
             >
               {registered ? "Registered" : "Register for Challenge"}
             </button>
+            <Button size="sm" variant="secondary" onClick={() => void handleBookmark()}>
+              <Bookmark className="w-4 h-4" /> {bookmarked ? "Bookmarked" : "Bookmark"}
+            </Button>
           </div>
         )}
         {message && <div className="mt-3 text-sm text-emerald-400">{message}</div>}
@@ -348,6 +407,61 @@ export function ChallengeDetailPage() {
           </button>
         </div>
       )}
+
+      <Card title="Discussion" actions={<MessageSquare className="w-4 h-4 text-indigo-400" />}>
+        {user && (
+          <form onSubmit={handleAddComment} className="flex gap-2 mb-4">
+            <input
+              type="text"
+              placeholder="Ask a question or share a tip..."
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+              className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+            />
+            <Button type="submit" size="sm">Post</Button>
+          </form>
+        )}
+        <div className="space-y-2 text-sm">
+          {comments.map((c) => (
+            <div key={c.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <span className="text-slate-200">{c.body}</span>
+              <Button size="sm" variant="ghost" onClick={() => void handleUpvoteComment(c.id)}>
+                <ThumbsUp className="w-3.5 h-3.5" /> {c.upvotes}
+              </Button>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Editorial Solutions" actions={<BookOpen className="w-4 h-4 text-emerald-400" />}>
+        {user && (
+          <form onSubmit={handlePublishSolution} className="space-y-2 mb-4">
+            <input
+              type="text"
+              placeholder="Solution title (available after passing)"
+              value={solTitle}
+              onChange={(e) => setSolTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+            />
+            <textarea
+              rows={3}
+              placeholder="Explain your approach or paste solution code..."
+              value={solBody}
+              onChange={(e) => setSolBody(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono"
+            />
+            <Button type="submit" size="sm" variant="secondary">Publish Solution</Button>
+          </form>
+        )}
+        <div className="space-y-2 text-sm">
+          {solutions.map((s) => (
+            <div key={s.id} className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+              <div className="font-semibold">{s.title} ({s.language})</div>
+              <pre className="text-xs font-mono text-slate-300 overflow-x-auto">{s.code_or_notes}</pre>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }
