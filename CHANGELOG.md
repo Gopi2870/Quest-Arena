@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 7 Advanced AI Intelligence Engine
+## [Unreleased] - Phase 8 Gamification & Rewards
+- Added `RewardCatalogItem`, `RewardRedemption`, and `RewardRule` models in `backend/app/models/rewards_v2.py` and migration `0026_gamification_rewards_v2`.
+- Added `/api/v1/gamification/rewards/catalog`, `/rewards/{id}/redeem` (idempotent XP spend), `/rewards/history`, and `/rules` endpoints in `backend/app/api/v1/gamification_v8.py`.
+- Integrated XP Reward Store into `frontend/src/pages/LeaderboardPage.tsx`.
+- Added `backend/tests/test_gamification_rewards_v8.py` (46 backend tests passing).
+
+## [v2.8.0] - Phase 7 Advanced AI Intelligence Engine
 - Added `/api/v1/ai/code-review` (AST quality + verified execution diagnostics without score fabrication), `/api/v1/ai/organizations/{org_id}/intelligence` (org-scoped performance & skill distribution), and `/api/v1/ai/usage/analytics` in `backend/app/api/v1/ai_v7.py`.
 - Upgraded `frontend/src/pages/AIStudioPage.tsx` with AST + AI Code Review and AI Usage Analytics counter.
 - Added `backend/tests/test_ai_intelligence_v7.py` (45 backend tests passing).

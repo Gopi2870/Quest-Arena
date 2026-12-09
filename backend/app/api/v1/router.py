@@ -18,6 +18,7 @@ from app.api.v1 import (
     design_engine,
     evaluator,
     gamification,
+    gamification_v8,
     matchmaking,
     mentorship,
     notifications,
@@ -62,6 +63,7 @@ api_router.include_router(challenge_ext.router)
 api_router.include_router(evaluator.router)
 api_router.include_router(assessments.router)
 api_router.include_router(gamification.router)
+api_router.include_router(gamification_v8.router)
 api_router.include_router(tournaments.router)
 api_router.include_router(ai.router)
 api_router.include_router(ai_advanced.router)
