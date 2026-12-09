@@ -18,6 +18,7 @@ from app.models.challenge import (
     Submission,
     SubmissionStatus,
 )
+from app.models.challenge_ext import ExecutionJobStatus, SubmissionExecutionJob
 from app.models.user import User, UserRole
 from app.schemas.challenge import (
     ChallengeCreate,
@@ -27,6 +28,7 @@ from app.schemas.challenge import (
     SubmissionCreate,
     SubmissionOut,
 )
+from app.services.code_quality import analyze_python_code
 from app.services.coding_sandbox import evaluate_coding_submission
 from app.services.gamification_service import award_xp
 from app.services.quiz_engine import evaluate_quiz_submission
@@ -245,6 +247,8 @@ def submit_to_challenge(
 
     if challenge.category == ChallengeCategory.CODING:
         score, passed, feedback = evaluate_coding_submission(challenge.config, payload.payload)
+        if str(payload.payload.get("language", "python")).lower() == "python":
+            feedback["code_quality"] = analyze_python_code(str(payload.payload.get("code", "")))
         sub_status = SubmissionStatus.GRADED
         graded_at = datetime.now(UTC)
     elif challenge.category in (ChallengeCategory.QUIZ, ChallengeCategory.APTITUDE):
@@ -279,6 +283,21 @@ def submit_to_challenge(
         graded_at=graded_at,
     )
     db.add(submission)
+    db.flush()
+
+    if challenge.category == ChallengeCategory.CODING:
+        job = SubmissionExecutionJob(
+            submission_id=submission.id,
+            provider=str(feedback.get("provider", "local")),
+            language=str(payload.payload.get("language", "python")),
+            idempotency_key=f"sub:{submission.id}:u:{current_user.id}:a:{attempts + 1}",
+            status=ExecutionJobStatus.COMPLETED if passed else ExecutionJobStatus.FAILED,
+            runtime_ms=int(feedback.get("runtime_ms", 0) or 0),
+            diagnostics={"passed_cases": feedback.get("passed_cases"), "total_cases": feedback.get("total_cases")},
+            finished_at=datetime.now(UTC),
+        )
+        db.add(job)
+
     db.commit()
     db.refresh(submission)
     return submission

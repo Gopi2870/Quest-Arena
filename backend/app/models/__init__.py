@@ -12,6 +12,12 @@ from app.models.challenge import (
     Submission,
     SubmissionStatus,
 )
+from app.models.challenge_ext import (
+    ChallengeBookmark,
+    ChallengeComment,
+    ExecutionJobStatus,
+    SubmissionExecutionJob,
+)
 from app.models.design_review import DesignReview
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
@@ -65,4 +71,8 @@ __all__ = [
     "NotificationPreference",
     "UserSession",
     "UserAPIKey",
+    "ChallengeBookmark",
+    "ChallengeComment",
+    "SubmissionExecutionJob",
+    "ExecutionJobStatus",
 ]

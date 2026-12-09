@@ -16,6 +16,8 @@ import { LiveArenaPage } from "./pages/LiveArenaPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { UserProfilePage } from "./pages/UserProfilePage";
+import { EvaluatorWorkspacePage } from "./pages/EvaluatorWorkspacePage";
+import { OrganizerDashboardPage } from "./pages/OrganizerDashboardPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
@@ -50,6 +52,22 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/evaluator"
+              element={
+                <ProtectedRoute>
+                  <EvaluatorWorkspacePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/organizer"
+              element={
+                <ProtectedRoute>
+                  <OrganizerDashboardPage />
                 </ProtectedRoute>
               }
             />
