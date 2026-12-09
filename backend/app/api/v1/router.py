@@ -13,6 +13,7 @@ from app.api.v1 import (
     evaluator,
     gamification,
     notifications,
+    org_ext,
     organizations,
     portfolio,
     realtime,
@@ -38,5 +39,6 @@ api_router.include_router(tournaments.router)
 api_router.include_router(ai.router)
 api_router.include_router(ai_advanced.router)
 api_router.include_router(organizations.router)
+api_router.include_router(org_ext.router)
 api_router.include_router(billing.router)
 api_router.include_router(realtime.router)

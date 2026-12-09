@@ -1,16 +1,19 @@
+import hashlib
+import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import get_current_user
+from app.core.security import get_current_user, require_roles
 from app.models.billing import Invoice, Subscription, SubscriptionStatus, SubscriptionTier
-from app.models.user import User
+from app.models.promo import PromoCode
+from app.models.user import User, UserRole
 
 router = APIRouter(prefix="/billing", tags=["Business & Billing"])
 
@@ -41,6 +44,13 @@ PLANS = {
 
 class CheckoutRequest(BaseModel):
     tier: SubscriptionTier
+    promo_code: str | None = None
+
+
+class PromoCodeCreate(BaseModel):
+    code: str = Field(min_length=3, max_length=32)
+    discount_percent: int = Field(default=20, ge=5, le=90)
+    max_uses: int = Field(default=100, ge=1, le=10000)
 
 
 class SubscriptionOut(BaseModel):
@@ -111,11 +121,22 @@ def checkout_plan(
     sub.current_period_end = datetime.now(UTC) + timedelta(days=30)
     db.add(sub)
 
-    if int(plan["price_monthly_cents"]) > 0:
+    price_cents = int(plan["price_monthly_cents"])
+    if payload.promo_code and price_cents > 0:
+        promo = db.scalar(
+            select(PromoCode).where(PromoCode.code == payload.promo_code.strip().upper(), PromoCode.is_active.is_(True))
+        )
+        if not promo or promo.used_count >= promo.max_uses:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired promo code")
+        price_cents = int(round(price_cents * (1.0 - promo.discount_percent / 100.0)))
+        promo.used_count += 1
+        db.add(promo)
+
+    if price_cents > 0:
         db.add(
             Invoice(
                 user_id=current_user.id,
-                amount_cents=int(plan["price_monthly_cents"]),
+                amount_cents=price_cents,
                 tier=payload.tier,
                 status="paid",
             )
@@ -124,6 +145,36 @@ def checkout_plan(
     db.commit()
     db.refresh(sub)
     return sub
+
+
+@router.post("/promo-codes", status_code=status.HTTP_201_CREATED)
+def create_promo_code(
+    payload: PromoCodeCreate,
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    norm = payload.code.strip().upper()
+    if db.scalar(select(PromoCode).where(PromoCode.code == norm)):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Promo code already exists")
+    promo = PromoCode(code=norm, discount_percent=payload.discount_percent, max_uses=payload.max_uses)
+    db.add(promo)
+    db.commit()
+    db.refresh(promo)
+    return {"id": promo.id, "code": promo.code, "discount_percent": promo.discount_percent}
+
+
+@router.post("/webhook/stripe")
+async def stripe_webhook(
+    request: Request,
+    x_stripe_signature: str | None = Header(default=None),
+):
+    settings = get_settings()
+    body = await request.body()
+    if settings.STRIPE_WEBHOOK_SECRET:
+        expected = hmac.new(settings.STRIPE_WEBHOOK_SECRET.encode("utf-8"), body, hashlib.sha256).hexdigest()
+        if not x_stripe_signature or not hmac.compare_digest(expected, x_stripe_signature):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid webhook signature")
+    return {"received": True, "bytes": len(body)}
 
 
 @router.post("/cancel", response_model=SubscriptionOut)

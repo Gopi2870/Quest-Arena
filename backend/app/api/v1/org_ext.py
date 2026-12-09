@@ -1,0 +1,149 @@
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
+from app.models.organization import OrganizationMember, OrgMemberRole
+from app.models.user import User
+
+router = APIRouter(prefix="/organizations", tags=["Organization Cohorts & Announcements"])
+
+
+class CohortCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    description: str = ""
+
+
+class CohortOut(BaseModel):
+    id: int
+    organization_id: int
+    name: str
+    description: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class CohortMemberAdd(BaseModel):
+    user_id: int
+
+
+class AnnouncementCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    body: str = Field(min_length=2, max_length=2000)
+
+
+class AnnouncementOut(BaseModel):
+    id: int
+    organization_id: int
+    author_id: int
+    title: str
+    body: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+def _require_org_role(db: Session, org_id: int, user_id: int, admin_only: bool = False) -> OrganizationMember:
+    member = db.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id == org_id,
+            OrganizationMember.user_id == user_id,
+        )
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organization membership required")
+    if admin_only and member.role not in (OrgMemberRole.OWNER, OrgMemberRole.ADMIN):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Org admin or owner required")
+    return member
+
+
+@router.get("/{org_id}/cohorts", response_model=list[CohortOut])
+def list_cohorts(
+    org_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id)
+    stmt = (
+        select(OrganizationCohort)
+        .where(OrganizationCohort.organization_id == org_id)
+        .order_by(OrganizationCohort.created_at.desc())
+    )
+    return list(db.scalars(stmt).all())
+
+
+@router.post("/{org_id}/cohorts", response_model=CohortOut, status_code=status.HTTP_201_CREATED)
+def create_cohort(
+    org_id: int,
+    payload: CohortCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id, admin_only=True)
+    cohort = OrganizationCohort(organization_id=org_id, name=payload.name, description=payload.description)
+    db.add(cohort)
+    db.commit()
+    db.refresh(cohort)
+    return cohort
+
+
+@router.post("/{org_id}/cohorts/{cohort_id}/members", status_code=status.HTTP_201_CREATED)
+def add_cohort_member(
+    org_id: int,
+    cohort_id: int,
+    payload: CohortMemberAdd,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id, admin_only=True)
+    cohort = db.get(OrganizationCohort, cohort_id)
+    if not cohort or cohort.organization_id != org_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cohort not found")
+    existing = db.scalar(
+        select(CohortMember).where(CohortMember.cohort_id == cohort_id, CohortMember.user_id == payload.user_id)
+    )
+    if not existing:
+        db.add(CohortMember(cohort_id=cohort_id, user_id=payload.user_id))
+        db.commit()
+    return {"status": "added", "cohort_id": cohort_id, "user_id": payload.user_id}
+
+
+@router.get("/{org_id}/announcements", response_model=list[AnnouncementOut])
+def list_announcements(
+    org_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id)
+    stmt = (
+        select(OrganizationAnnouncement)
+        .where(OrganizationAnnouncement.organization_id == org_id)
+        .order_by(OrganizationAnnouncement.created_at.desc())
+    )
+    return list(db.scalars(stmt).all())
+
+
+@router.post("/{org_id}/announcements", response_model=AnnouncementOut, status_code=status.HTTP_201_CREATED)
+def create_announcement(
+    org_id: int,
+    payload: AnnouncementCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id, admin_only=True)
+    ann = OrganizationAnnouncement(
+        organization_id=org_id,
+        author_id=current_user.id,
+        title=payload.title,
+        body=payload.body,
+    )
+    db.add(ann)
+    db.commit()
+    db.refresh(ann)
+    return ann
