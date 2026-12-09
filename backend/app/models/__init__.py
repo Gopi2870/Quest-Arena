@@ -31,6 +31,7 @@ from app.models.promo import PromoCode
 from app.models.question_bank import QuestionBankItem
 from app.models.season import Season, SeasonStanding
 from app.models.solution import SharedSolution
+from app.models.study_room import StudyRoom, StudyRoomNote, StudyRoomParticipant
 from app.models.team_ext import TeamMessage
 from app.models.tournament import (
     MatchStatus,
@@ -106,4 +107,7 @@ __all__ = [
     "Season",
     "SeasonStanding",
     "SharedSolution",
+    "StudyRoom",
+    "StudyRoomParticipant",
+    "StudyRoomNote",
 ]
