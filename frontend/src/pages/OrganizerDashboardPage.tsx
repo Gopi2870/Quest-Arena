@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { FolderKanban, Plus } from "lucide-react";
+import { Copy, FolderKanban, History, Plus } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -25,12 +26,73 @@ interface Overview {
   challenges: OrganizerChallenge[];
 }
 
+interface ChallengeTemplateItem {
+  id: number;
+  name: string;
+  category: string;
+  difficulty: string;
+  description: string;
+  max_xp: number;
+}
+
 export function OrganizerDashboardPage() {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [templates, setTemplates] = useState<ChallengeTemplateItem[]>([]);
+  const [tplName, setTplName] = useState("");
+  const [tplCategory, setTplCategory] = useState("coding");
+  const [tplDesc, setTplDesc] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadData = async () => {
+    const [ov, tpls] = await Promise.all([
+      apiRequest<Overview>("/evaluator/organizer/overview"),
+      apiRequest<ChallengeTemplateItem[]>("/challenges/templates"),
+    ]);
+    setOverview(ov);
+    setTemplates(tpls);
+  };
 
   useEffect(() => {
-    void apiRequest<Overview>("/evaluator/organizer/overview").then(setOverview).catch(() => {});
+    void loadData().catch(() => {});
   }, []);
+
+  const handleCreateTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tplName.trim()) return;
+    await apiRequest("/challenges/templates", {
+      method: "POST",
+      body: JSON.stringify({
+        name: tplName.trim(),
+        category: tplCategory,
+        difficulty: "medium",
+        description: tplDesc.trim(),
+      }),
+    });
+    setTplName("");
+    setTplDesc("");
+    setNotice("Challenge template saved.");
+    await loadData();
+  };
+
+  const handleInstantiate = async (tpl: ChallengeTemplateItem) => {
+    const res = await apiRequest<{ title: string; version_number: number }>(
+      `/challenges/templates/${tpl.id}/instantiate`,
+      {
+        method: "POST",
+        body: JSON.stringify({ title: `${tpl.name} Edition`, publish: true }),
+      }
+    );
+    setNotice(`Instantiated "${res.title}" (v${res.version_number}).`);
+    await loadData();
+  };
+
+  const handleSnapshotVersion = async (challengeId: number) => {
+    const res = await apiRequest<{ version_number: number }>(`/challenges/${challengeId}/versions`, {
+      method: "POST",
+      body: JSON.stringify({ change_summary: "Organizer studio snapshot" }),
+    });
+    setNotice(`Saved challenge version v${res.version_number}.`);
+  };
 
   return (
     <div className="space-y-6">
@@ -47,6 +109,8 @@ export function OrganizerDashboardPage() {
           </Button>
         </Link>
       </div>
+
+      {notice && <Alert tone="success">{notice}</Alert>}
 
       {overview && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -90,12 +154,60 @@ export function OrganizerDashboardPage() {
                     <div className="text-xs text-slate-400">Avg Score</div>
                     <div className="font-bold text-indigo-300">{ch.average_score}</div>
                   </div>
+                  <Button size="sm" variant="secondary" onClick={() => void handleSnapshotVersion(ch.id)}>
+                    <History className="w-3.5 h-3.5" /> Snapshot
+                  </Button>
                 </div>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      <Card title="Challenge Templates" subtitle="Save reusable blueprints and launch new quests in one click.">
+        <form onSubmit={handleCreateTemplate} className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-4">
+          <input
+            type="text"
+            value={tplName}
+            onChange={(e) => setTplName(e.target.value)}
+            placeholder="Template name"
+            className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+            required
+          />
+          <select
+            value={tplCategory}
+            onChange={(e) => setTplCategory(e.target.value)}
+            className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+          >
+            <option value="coding">Coding</option>
+            <option value="quiz">Quiz</option>
+            <option value="aptitude">Aptitude</option>
+            <option value="design">Design</option>
+          </select>
+          <input
+            type="text"
+            value={tplDesc}
+            onChange={(e) => setTplDesc(e.target.value)}
+            placeholder="Default description"
+            className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+          />
+          <Button type="submit" size="sm">Save Template</Button>
+        </form>
+        <div className="space-y-2">
+          {templates.map((tpl) => (
+            <div key={tpl.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800 text-sm">
+              <div>
+                <span className="font-semibold">{tpl.name}</span>{" "}
+                <Badge tone="indigo">{tpl.category}</Badge>{" "}
+                <span className="text-xs text-slate-400">{tpl.description}</span>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => void handleInstantiate(tpl)}>
+                <Copy className="w-3.5 h-3.5" /> Launch Quest
+              </Button>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }

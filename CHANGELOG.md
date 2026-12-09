@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 2 Authentication & Identity
+## [Unreleased] - Phase 3 Advanced Challenge Platform
+- Added `ChallengeTemplate`, `ChallengeVersion`, and `ChallengePrerequisite` models in `backend/app/models/challenge_v3.py` and migration `0023_challenge_v3`.
+- Added `/api/v1/challenges/templates`, `/instantiate`, `/versions`, and `/prerequisites` endpoints in `backend/app/api/v1/challenge_v3.py`.
+- Upgraded `frontend/src/pages/OrganizerDashboardPage.tsx` with challenge template authoring, one-click quest instantiation, and version snapshots.
+- Added `backend/tests/test_challenge_platform_v3.py` (41 backend tests passing).
+
+## [v2.3.0] - Phase 2 Authentication & Identity
 - Added `EmailVerificationToken`, `PasswordResetToken`, `UserMFA`, `LoginHistory`, and `users.email_verified` in `backend/app/models/auth_ext.py` and migration `0022_auth_identity_v2`.
 - Added `/api/v1/auth/verify-email/*`, `/api/v1/auth/password-reset/*`, `/api/v1/auth/mfa/*`, and `/api/v1/auth/login-history` in `backend/app/api/v1/auth_identity.py`.
 - Updated `backend/app/api/v1/auth.py` to record persistent `LoginHistory` entries on successful and failed logins.
