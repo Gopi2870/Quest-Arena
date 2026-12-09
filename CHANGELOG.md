@@ -2,7 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 6 Design Assessment Engine
+## [Unreleased] - Phase 7 Advanced AI Intelligence Engine
+- Added `/api/v1/ai/code-review` (AST quality + verified execution diagnostics without score fabrication), `/api/v1/ai/organizations/{org_id}/intelligence` (org-scoped performance & skill distribution), and `/api/v1/ai/usage/analytics` in `backend/app/api/v1/ai_v7.py`.
+- Upgraded `frontend/src/pages/AIStudioPage.tsx` with AST + AI Code Review and AI Usage Analytics counter.
+- Added `backend/tests/test_ai_intelligence_v7.py` (45 backend tests passing).
+
+## [v2.7.0] - Phase 6 Design Assessment Engine
 - Added `DesignSubmissionAsset`, `DesignEvaluatorAssignment`, and `DesignRevisionRequest` models in `backend/app/models/design_v2.py` and migration `0025_design_engine_v2`.
 - Added `/api/v1/designs/submissions/{id}/assets`, `/assign`, `/assignments/my`, `/revision-request`, and `/reviews` endpoints in `backend/app/api/v1/design_engine.py` with MIME allowlist (`PNG/JPEG/WEBP/SVG/PDF`) and 15 MB size limits.
 - Upgraded `frontend/src/pages/EvaluatorWorkspacePage.tsx` with asset version viewer, revision request form, and assigned reviews list.

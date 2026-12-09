@@ -4,6 +4,7 @@ from app.api.v1 import (
     admin,
     ai,
     ai_advanced,
+    ai_v7,
     analytics,
     aptitude,
     assessments,
@@ -64,6 +65,7 @@ api_router.include_router(gamification.router)
 api_router.include_router(tournaments.router)
 api_router.include_router(ai.router)
 api_router.include_router(ai_advanced.router)
+api_router.include_router(ai_v7.router)
 api_router.include_router(organizations.router)
 api_router.include_router(org_ext.router)
 api_router.include_router(billing.router)
