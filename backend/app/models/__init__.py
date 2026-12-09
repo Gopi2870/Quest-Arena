@@ -34,6 +34,11 @@ from app.models.challenge_v3 import (
     ChallengeVersion,
 )
 from app.models.design_review import DesignReview
+from app.models.design_v2 import (
+    DesignEvaluatorAssignment,
+    DesignRevisionRequest,
+    DesignSubmissionAsset,
+)
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerRating
 from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
@@ -74,6 +79,9 @@ __all__ = [
     "Submission",
     "SubmissionStatus",
     "DesignReview",
+    "DesignSubmissionAsset",
+    "DesignEvaluatorAssignment",
+    "DesignRevisionRequest",
     "XPTransaction",
     "Badge",
     "UserBadge",
