@@ -18,6 +18,8 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { UserProfilePage } from "./pages/UserProfilePage";
 import { EvaluatorWorkspacePage } from "./pages/EvaluatorWorkspacePage";
 import { OrganizerDashboardPage } from "./pages/OrganizerDashboardPage";
+import { PortfolioPage } from "./pages/PortfolioPage";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
@@ -68,6 +70,22 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <OrganizerDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/portfolio"
+              element={
+                <ProtectedRoute>
+                  <PortfolioPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute>
+                  <AdminDashboardPage />
                 </ProtectedRoute>
               }
             />

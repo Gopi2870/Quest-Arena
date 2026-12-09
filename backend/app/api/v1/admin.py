@@ -1,0 +1,104 @@
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import require_roles
+from app.models.audit import AuditLog
+from app.models.billing import Invoice
+from app.models.challenge import Challenge, Submission
+from app.models.organization import Organization
+from app.models.platform import FeatureFlag
+from app.models.user import User, UserRole
+from app.services.audit_service import record_audit_event
+
+router = APIRouter(prefix="/admin", tags=["Super Admin & Platform"])
+
+
+class FeatureFlagUpdate(BaseModel):
+    enabled: bool
+    description: str = ""
+
+
+class UserStatusRequest(BaseModel):
+    is_active: bool
+
+
+@router.get("/metrics")
+def get_platform_metrics(
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    return {
+        "users_count": int(db.scalar(select(func.count(User.id))) or 0),
+        "challenges_count": int(db.scalar(select(func.count(Challenge.id))) or 0),
+        "submissions_count": int(db.scalar(select(func.count(Submission.id))) or 0),
+        "organizations_count": int(db.scalar(select(func.count(Organization.id))) or 0),
+        "revenue_cents": int(db.scalar(select(func.sum(Invoice.amount_cents))) or 0),
+        "audit_events_count": int(db.scalar(select(func.count(AuditLog.id))) or 0),
+    }
+
+
+@router.get("/feature-flags")
+def list_feature_flags(
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    return list(db.scalars(select(FeatureFlag).order_by(FeatureFlag.key.asc())).all())
+
+
+@router.put("/feature-flags/{key}")
+def upsert_feature_flag(
+    key: str,
+    payload: FeatureFlagUpdate,
+    request: Request,
+    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    flag = db.scalar(select(FeatureFlag).where(FeatureFlag.key == key))
+    if not flag:
+        flag = FeatureFlag(key=key, enabled=payload.enabled, description=payload.description)
+    else:
+        flag.enabled = payload.enabled
+        if payload.description:
+            flag.description = payload.description
+    db.add(flag)
+    record_audit_event(
+        db,
+        action="platform.feature_flag_updated",
+        resource_type="feature_flag",
+        resource_id=key,
+        user_id=admin_user.id,
+        request=request,
+        details={"enabled": payload.enabled},
+    )
+    db.commit()
+    db.refresh(flag)
+    return flag
+
+
+@router.post("/users/{user_id}/status")
+def set_user_active_status(
+    user_id: int,
+    payload: UserStatusRequest,
+    request: Request,
+    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    target.is_active = payload.is_active
+    db.add(target)
+    record_audit_event(
+        db,
+        action="user.status_updated",
+        resource_type="user",
+        resource_id=target.id,
+        user_id=admin_user.id,
+        request=request,
+        details={"is_active": payload.is_active},
+    )
+    db.commit()
+    return {"id": target.id, "is_active": target.is_active}
