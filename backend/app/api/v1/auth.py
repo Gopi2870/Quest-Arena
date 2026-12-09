@@ -16,7 +16,7 @@ from app.core.security import (
     require_roles,
     verify_password,
 )
-from app.models.auth_ext import UserSession
+from app.models.auth_ext import LoginHistory, UserSession
 from app.models.user import User, UserRole
 from app.schemas.auth import (
     AuthResponse,
@@ -80,6 +80,15 @@ def register(payload: UserRegisterRequest, request: Request, db: Session = Depen
 def login(payload: UserLoginRequest, request: Request, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if not user or not verify_password(payload.password, user.hashed_password):
+        db.add(
+            LoginHistory(
+                user_id=user.id if user else None,
+                email=payload.email.lower(),
+                ip_address=request.client.host if request.client else "",
+                user_agent=request.headers.get("user-agent", "")[:255],
+                status="failed",
+            )
+        )
         record_audit_event(
             db,
             action="auth.login_failed",
@@ -99,6 +108,15 @@ def login(payload: UserLoginRequest, request: Request, db: Session = Depends(get
         )
 
     _create_session(db, user, request, "auth.login")
+    db.add(
+        LoginHistory(
+            user_id=user.id,
+            email=user.email,
+            ip_address=request.client.host if request.client else "",
+            user_agent=request.headers.get("user-agent", "")[:255],
+            status="success",
+        )
+    )
     db.commit()
 
     tokens = TokenResponse(
