@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Bell, CheckCheck } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Bell, CheckCheck, Mail, Send } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
@@ -25,25 +25,61 @@ interface NotificationPrefs {
   marketing_emails: boolean;
 }
 
+interface DirectMessageItem {
+  id: number;
+  sender_username: string;
+  subject: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+}
+
 export function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
+  const [inbox, setInbox] = useState<DirectMessageItem[]>([]);
+  const [recipient, setRecipient] = useState("");
+  const [msgSubject, setMsgSubject] = useState("");
+  const [msgBody, setMsgBody] = useState("");
   const [notice, setNotice] = useState("");
 
   const load = async () => {
-    const [feed, p] = await Promise.all([
+    const [feed, p, dms] = await Promise.all([
       apiRequest<{ unread_count: number; items: NotificationItem[] }>("/notifications"),
       apiRequest<NotificationPrefs>("/notifications/preferences"),
+      apiRequest<DirectMessageItem[]>("/communications/messages/inbox").catch(() => []),
     ]);
     setItems(feed.items);
     setUnreadCount(feed.unread_count);
     setPrefs(p);
+    setInbox(dms);
   };
 
   useEffect(() => {
     void load().catch(() => {});
   }, []);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recipient.trim() || !msgBody.trim()) return;
+    try {
+      await apiRequest("/communications/messages", {
+        method: "POST",
+        body: JSON.stringify({
+          recipient_username: recipient.trim(),
+          subject: msgSubject.trim(),
+          body: msgBody.trim(),
+        }),
+      });
+      setRecipient("");
+      setMsgSubject("");
+      setMsgBody("");
+      setNotice("Direct message sent.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not send message.");
+    }
+  };
 
   const markRead = async (id: number) => {
     await apiRequest(`/notifications/${id}/read`, { method: "POST" });
@@ -135,6 +171,54 @@ export function NotificationsPage() {
           </div>
         </Card>
       )}
+
+      <Card title="Direct Messages" subtitle="Send peer messages to squadmates, mentors, or organizers.">
+        <form onSubmit={handleSendMessage} className="space-y-2 mb-4 text-sm">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <input
+              type="text"
+              placeholder="Recipient username"
+              value={recipient}
+              onChange={(e) => setRecipient(e.target.value)}
+              className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+              required
+            />
+            <input
+              type="text"
+              placeholder="Subject"
+              value={msgSubject}
+              onChange={(e) => setMsgSubject(e.target.value)}
+              className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+            />
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="Write a message..."
+              value={msgBody}
+              onChange={(e) => setMsgBody(e.target.value)}
+              className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+              required
+            />
+            <Button type="submit" size="sm">
+              <Send className="w-3.5 h-3.5" /> Send
+            </Button>
+          </div>
+        </form>
+        <div className="space-y-2 text-xs">
+          {inbox.map((m) => (
+            <div key={m.id} className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-start justify-between gap-2">
+              <div>
+                <div className="font-semibold flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-indigo-400" /> @{m.sender_username} — {m.subject || "Direct Message"}
+                </div>
+                <p className="text-slate-300 mt-1">{m.body}</p>
+              </div>
+              <Badge tone={m.is_read ? "slate" : "indigo"}>{m.is_read ? "Read" : "New"}</Badge>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }
