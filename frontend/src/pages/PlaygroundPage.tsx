@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Code2, GitFork, Play, Save } from "lucide-react";
+import { Code2, GitFork, Play, RefreshCw, Save } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
@@ -15,9 +15,31 @@ interface Snippet {
   forks_count: number;
 }
 
+interface LanguageInfo {
+  id: string;
+  name: string;
+  starter: string;
+  local_supported: boolean;
+}
+
+interface ExecutionJobItem {
+  id: number;
+  submission_id: number;
+  provider: string;
+  language: string;
+  status: string;
+  runtime_ms: number;
+  retry_count: number;
+  score: number;
+}
+
 export function PlaygroundPage() {
   const { user } = useAuth();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
+  const [languages, setLanguages] = useState<LanguageInfo[]>([]);
+  const [selectedLang, setSelectedLang] = useState("python");
+  const [providerHealth, setProviderHealth] = useState<{ active_provider: string } | null>(null);
+  const [jobs, setJobs] = useState<ExecutionJobItem[]>([]);
   const [title, setTitle] = useState("Quick Python Test");
   const [code, setCode] = useState("print('Hello QuestArena!')\n");
   const [stdin, setStdin] = useState("");
@@ -26,34 +48,54 @@ export function PlaygroundPage() {
   const [notice, setNotice] = useState("");
 
   const load = async () => {
-    const data = await apiRequest<Snippet[]>("/snippets");
-    setSnippets(data);
+    const [snips, langs, health] = await Promise.all([
+      apiRequest<Snippet[]>("/snippets"),
+      apiRequest<LanguageInfo[]>("/coding/languages"),
+      apiRequest<{ active_provider: string }>("/coding/providers/health"),
+    ]);
+    setSnippets(snips);
+    setLanguages(langs);
+    setProviderHealth(health);
+    if (user) {
+      const myJobs = await apiRequest<ExecutionJobItem[]>("/coding/jobs/my").catch(() => []);
+      setJobs(myJobs);
+    }
   };
 
   useEffect(() => {
     void load().catch(() => {});
-  }, []);
+  }, [user]);
 
   const handleRun = async () => {
     const res = await apiRequest<{ stdout: string; stderr: string; runtime_ms: number }>("/assessments/coding/run", {
       method: "POST",
-      body: JSON.stringify({ language: "python", code, stdin }),
+      body: JSON.stringify({ language: selectedLang, code, stdin }),
     });
     setOutput(res);
-    const q = await apiRequest<{ quality_score: number; functions: number }>("/challenges/code-quality", {
-      method: "POST",
-      body: JSON.stringify({ code }),
-    });
-    setQuality(q);
+    if (selectedLang === "python") {
+      const q = await apiRequest<{ quality_score: number; functions: number }>("/challenges/code-quality", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      });
+      setQuality(q);
+    } else {
+      setQuality(null);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     await apiRequest("/snippets", {
       method: "POST",
-      body: JSON.stringify({ title, language: "python", code, is_public: true }),
+      body: JSON.stringify({ title, language: selectedLang, code, is_public: true }),
     });
     setNotice("Snippet saved to Playground!");
+    await load();
+  };
+
+  const handleRetryJob = async (jobId: number) => {
+    await apiRequest(`/coding/jobs/${jobId}/retry`, { method: "POST" });
+    setNotice(`Retried execution job #${jobId}.`);
     await load();
   };
 
@@ -110,6 +152,30 @@ export function PlaygroundPage() {
           />
         </form>
 
+        {providerHealth && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>Sandbox Provider: <Badge tone="indigo">{providerHealth.active_provider}</Badge></span>
+            <select
+              value={selectedLang}
+              onChange={(e) => {
+                setSelectedLang(e.target.value);
+                const found = languages.find((l) => l.id === e.target.value);
+                if (found) setCode(found.starter);
+              }}
+              className="px-2.5 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+            >
+              {languages.length > 0 ? (
+                languages.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} {l.local_supported ? "(Local)" : "(External)"}
+                  </option>
+                ))
+              ) : (
+                <option value="python">Python 3</option>
+              )}
+            </select>
+          </div>
+        )}
         {output && (
           <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs space-y-1">
             <div className="text-slate-400">
@@ -142,6 +208,28 @@ export function PlaygroundPage() {
           </Card>
         ))}
       </div>
+
+      {user && jobs.length > 0 && (
+        <Card title="Recent Coding Execution Jobs" subtitle="Track sandbox runs, runtimes, and retry failed jobs.">
+          <div className="space-y-2 text-xs">
+            {jobs.map((j) => (
+              <div key={j.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span>
+                  Job #{j.id} • {j.language} ({j.provider}) • {j.runtime_ms}ms • Score {j.score}%
+                </span>
+                <div className="flex items-center gap-2">
+                  <Badge tone={j.status === "completed" ? "emerald" : "rose"}>{j.status}</Badge>
+                  {(j.status === "failed" || j.status === "timed_out") && (
+                    <Button size="sm" variant="secondary" onClick={() => void handleRetryJob(j.id)}>
+                      <RefreshCw className="w-3 h-3" /> Retry
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

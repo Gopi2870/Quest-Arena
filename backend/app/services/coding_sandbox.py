@@ -23,6 +23,55 @@ class SandboxProvider:
         raise NotImplementedError
 
 
+LANGUAGE_REGISTRY: dict[str, dict[str, Any]] = {
+    "python": {
+        "name": "Python 3",
+        "extension": ".py",
+        "judge0_id": 71,
+        "default_timeout_s": 5,
+        "default_memory_mb": 256,
+        "local_supported": True,
+        "starter": "def solve():\n    print('Hello QuestArena')\n\nsolve()\n",
+    },
+    "javascript": {
+        "name": "JavaScript (Node.js)",
+        "extension": ".js",
+        "judge0_id": 63,
+        "default_timeout_s": 5,
+        "default_memory_mb": 256,
+        "local_supported": False,
+        "starter": "console.log('Hello QuestArena');\n",
+    },
+    "typescript": {
+        "name": "TypeScript",
+        "extension": ".ts",
+        "judge0_id": 74,
+        "default_timeout_s": 5,
+        "default_memory_mb": 256,
+        "local_supported": False,
+        "starter": "const msg: string = 'Hello QuestArena';\nconsole.log(msg);\n",
+    },
+    "cpp": {
+        "name": "C++ 17",
+        "extension": ".cpp",
+        "judge0_id": 54,
+        "default_timeout_s": 5,
+        "default_memory_mb": 256,
+        "local_supported": False,
+        "starter": "#include <iostream>\nint main() { std::cout << \"Hello QuestArena\\n\"; return 0; }\n",
+    },
+    "java": {
+        "name": "Java 17",
+        "extension": ".java",
+        "judge0_id": 62,
+        "default_timeout_s": 8,
+        "default_memory_mb": 512,
+        "local_supported": False,
+        "starter": "public class Main { public static void main(String[] args) { System.out.println(\"Hello QuestArena\"); } }\n",
+    },
+}
+
+
 class MockSandboxProvider(SandboxProvider):
     """Deterministic test adapter for CI and offline verification."""
 
@@ -168,6 +217,7 @@ def evaluate_coding_submission(config: dict[str, Any], payload: dict[str, Any]) 
     for idx, tc in enumerate(test_cases, start=1):
         stdin = str(tc.get("input", ""))
         expected = str(tc.get("expected_output", "")).strip()
+        is_hidden = bool(tc.get("is_hidden", False))
         res = provider.execute(language=language, code=code, stdin=stdin)
         actual = res.stdout.strip()
         ok = res.exit_code == 0 and actual == expected
@@ -176,10 +226,11 @@ def evaluate_coding_submission(config: dict[str, Any], payload: dict[str, Any]) 
         results.append(
             {
                 "case": idx,
+                "is_hidden": is_hidden,
                 "passed": ok,
-                "expected": expected,
-                "actual": actual,
-                "stderr": res.stderr,
+                "expected": "[hidden]" if is_hidden else expected,
+                "actual": "[hidden]" if is_hidden else actual,
+                "stderr": "" if is_hidden else res.stderr,
                 "runtime_ms": res.runtime_ms,
             }
         )
