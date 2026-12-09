@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ClipboardCheck, ExternalLink } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Alert } from "../components/ui/Alert";
+import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -15,23 +16,66 @@ interface PendingDesign {
   submitted_at: string;
 }
 
+interface DesignAssetItem {
+  id: number;
+  version_number: number;
+  file_name: string;
+  mime_type: string;
+  asset_url: string;
+}
+
+interface AssignmentItem {
+  assignment_id: number;
+  submission_id: number;
+  challenge_title: string;
+  status: string;
+}
+
 export function EvaluatorWorkspacePage() {
   const [items, setItems] = useState<PendingDesign[]>([]);
+  const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [selected, setSelected] = useState<PendingDesign | null>(null);
+  const [assets, setAssets] = useState<DesignAssetItem[]>([]);
   const [usability, setUsability] = useState(8);
   const [visuals, setVisuals] = useState(8);
   const [creativity, setCreativity] = useState(8);
   const [comments, setComments] = useState("");
+  const [revisionReason, setRevisionReason] = useState("");
   const [notice, setNotice] = useState("");
 
   const load = async () => {
-    const data = await apiRequest<PendingDesign[]>("/evaluator/pending-designs");
+    const [data, assigned] = await Promise.all([
+      apiRequest<PendingDesign[]>("/evaluator/pending-designs"),
+      apiRequest<AssignmentItem[]>("/designs/assignments/my").catch(() => []),
+    ]);
     setItems(data);
+    setAssignments(assigned);
   };
 
   useEffect(() => {
     void load().catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!selected) {
+      setAssets([]);
+      return;
+    }
+    void apiRequest<DesignAssetItem[]>(`/designs/submissions/${selected.submission_id}/assets`)
+      .then(setAssets)
+      .catch(() => setAssets([]));
+  }, [selected]);
+
+  const handleRequestRevision = async () => {
+    if (!selected || !revisionReason.trim()) return;
+    await apiRequest(`/designs/submissions/${selected.submission_id}/revision-request`, {
+      method: "POST",
+      body: JSON.stringify({ reason: revisionReason.trim(), checklist: ["Address evaluator feedback"] }),
+    });
+    setNotice(`Revision requested for submission #${selected.submission_id}.`);
+    setRevisionReason("");
+    await load();
+  };
 
   const submitReview = async () => {
     if (!selected) return;
@@ -134,10 +178,50 @@ export function EvaluatorWorkspacePage() {
                   className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
                 />
                 <Button onClick={() => void submitReview()}>Publish Rubric Score</Button>
+
+                {assets.length > 0 && (
+                  <div className="pt-3 border-t border-slate-800 space-y-1.5 text-xs">
+                    <div className="font-semibold text-slate-300">Uploaded Asset Versions</div>
+                    {assets.map((a) => (
+                      <div key={a.id} className="flex items-center justify-between">
+                        <span>v{a.version_number} • {a.file_name} ({a.mime_type})</span>
+                        <a href={a.asset_url} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline">
+                          View
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-slate-800 space-y-2">
+                  <input
+                    type="text"
+                    placeholder="Revision request reason..."
+                    value={revisionReason}
+                    onChange={(e) => setRevisionReason(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs"
+                  />
+                  <Button variant="secondary" size="sm" onClick={() => void handleRequestRevision()}>
+                    Request Revision
+                  </Button>
+                </div>
               </div>
             </Card>
           )}
         </div>
+      )}
+
+      {assignments.length > 0 && (
+        <Card title="My Assigned Reviews">
+          <div className="space-y-2 text-xs">
+            {assignments.map((a) => (
+              <div key={a.assignment_id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span>Submission #{a.submission_id} • {a.challenge_title}</span>
+                <Badge tone="indigo">{a.status}</Badge>
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
     </div>
   );
