@@ -10,6 +10,7 @@ import { DataTable } from "./DataTable";
 import { Tabs } from "./Tabs";
 import { StatCard } from "./StatCard";
 import { ProgressBar } from "./ProgressBar";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { LandingPage } from "../../pages/LandingPage";
 
 describe("UI Component Library", () => {
@@ -70,5 +71,21 @@ describe("UI Component Library", () => {
     expect(screen.getByText("Train, Compete & Prove Mastery in Real Time")).toBeInTheDocument();
     expect(screen.getByText("Coding Sandbox")).toBeInTheDocument();
     expect(screen.getByText("Live Multiplayer Blitz")).toBeInTheDocument();
+  });
+
+  it("renders ErrorBoundary fallback when a child throws", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Broken = () => {
+      throw new Error("Boom");
+    };
+    render(
+      <ErrorBoundary fallbackTitle="Widget crashed">
+        <Broken />
+      </ErrorBoundary>
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Widget crashed")).toBeInTheDocument();
+    expect(screen.getByText("Boom")).toBeInTheDocument();
+    spy.mockRestore();
   });
 });
