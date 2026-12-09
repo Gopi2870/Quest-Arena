@@ -18,6 +18,11 @@ import { AnalyticsPage } from "./AnalyticsPage";
 import { DeveloperPortalPage } from "./DeveloperPortalPage";
 import { NotificationsPage } from "./NotificationsPage";
 import { AdminDashboardPage } from "./AdminDashboardPage";
+import { SeasonsPage } from "./SeasonsPage";
+import { EvaluatorWorkspacePage } from "./EvaluatorWorkspacePage";
+import { OrganizerDashboardPage } from "./OrganizerDashboardPage";
+import { PortfolioPage } from "./PortfolioPage";
+import { SettingsPage } from "./SettingsPage";
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(
@@ -82,5 +87,20 @@ describe("QuestArena Pages", () => {
 
     renderWithProviders(<AdminDashboardPage />);
     expect(screen.getByText("Super Admin Console")).toBeInTheDocument();
+
+    renderWithProviders(<SeasonsPage />);
+    expect(screen.getByText("Competitive Seasons")).toBeInTheDocument();
+
+    renderWithProviders(<EvaluatorWorkspacePage />);
+    expect(screen.getByText("Evaluator Workspace")).toBeInTheDocument();
+
+    renderWithProviders(<OrganizerDashboardPage />);
+    expect(screen.getByText("Organizer Studio")).toBeInTheDocument();
+
+    renderWithProviders(<PortfolioPage />);
+    expect(screen.getByText("Loading portfolio...")).toBeInTheDocument();
+
+    renderWithProviders(<SettingsPage />);
+    expect(screen.getByText("Account & Security Settings")).toBeInTheDocument();
   });
 });

@@ -19,6 +19,8 @@ from app.api.v1 import (
     portfolio,
     question_bank,
     realtime,
+    seasons,
+    solutions,
     tournaments,
     users,
     webhooks,
@@ -33,6 +35,8 @@ api_router.include_router(analytics.router)
 api_router.include_router(webhooks.router)
 api_router.include_router(matchmaking.router)
 api_router.include_router(question_bank.router)
+api_router.include_router(seasons.router)
+api_router.include_router(solutions.router)
 api_router.include_router(notifications.router)
 api_router.include_router(challenges.router)
 api_router.include_router(challenge_ext.router)

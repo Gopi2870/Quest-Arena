@@ -19,6 +19,7 @@ import {
   BarChart3,
   Webhook,
   BookOpen,
+  Crown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -30,6 +31,7 @@ const navItems = [
   { to: "/organizer", label: "Organizer", icon: FolderKanban },
   { to: "/evaluator", label: "Evaluator", icon: ClipboardCheck },
   { to: "/leaderboard", label: "Hall of Fame", icon: Trophy },
+  { to: "/seasons", label: "Seasons", icon: Crown },
   { to: "/tournaments", label: "Tournaments", icon: Award },
   { to: "/teams", label: "Squads", icon: Users },
   { to: "/organizations", label: "Guilds", icon: Building2 },
