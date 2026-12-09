@@ -24,6 +24,7 @@ import { OrganizerDashboardPage } from "./OrganizerDashboardPage";
 import { PortfolioPage } from "./PortfolioPage";
 import { SettingsPage } from "./SettingsPage";
 import { StudyRoomsPage } from "./StudyRoomsPage";
+import { MentorshipPage } from "./MentorshipPage";
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(
@@ -106,5 +107,8 @@ describe("QuestArena Pages", () => {
 
     renderWithProviders(<StudyRoomsPage />);
     expect(screen.getByText("Collaborative Study Rooms")).toBeInTheDocument();
+
+    renderWithProviders(<MentorshipPage />);
+    expect(screen.getByText("Peer Mentorship")).toBeInTheDocument();
   });
 });
