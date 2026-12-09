@@ -27,6 +27,7 @@ import { QuestionBankPage } from "./pages/QuestionBankPage";
 import { SeasonsPage } from "./pages/SeasonsPage";
 import { StudyRoomsPage } from "./pages/StudyRoomsPage";
 import { MentorshipPage } from "./pages/MentorshipPage";
+import { PlaygroundPage } from "./pages/PlaygroundPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
@@ -41,6 +42,7 @@ export function App() {
             <Route path="/seasons" element={<SeasonsPage />} />
             <Route path="/study-rooms" element={<StudyRoomsPage />} />
             <Route path="/mentorship" element={<MentorshipPage />} />
+            <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/arena" element={<LiveArenaPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
