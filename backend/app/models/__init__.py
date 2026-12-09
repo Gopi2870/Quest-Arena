@@ -43,6 +43,7 @@ from app.models.design_v2 import (
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerRating
 from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
+from app.models.messaging import DirectMessage, ScheduledReminder
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
 from app.models.org_v11 import OrganizationDepartment, OrganizationInvitation
@@ -156,6 +157,8 @@ __all__ = [
     "MentorProfile",
     "MentorshipSession",
     "MentorshipStatus",
+    "DirectMessage",
+    "ScheduledReminder",
     "CodeSnippet",
     "DailyCheckIn",
     "ReferralInvite",
