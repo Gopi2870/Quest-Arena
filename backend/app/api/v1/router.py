@@ -1,24 +1,38 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    admin,
     ai,
+    ai_advanced,
     assessments,
     auth,
     billing,
+    challenge_ext,
     challenges,
+    evaluator,
     gamification,
+    notifications,
     organizations,
+    portfolio,
     realtime,
     tournaments,
+    users,
 )
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(users.router)
+api_router.include_router(admin.router)
+api_router.include_router(portfolio.router)
+api_router.include_router(notifications.router)
 api_router.include_router(challenges.router)
+api_router.include_router(challenge_ext.router)
+api_router.include_router(evaluator.router)
 api_router.include_router(assessments.router)
 api_router.include_router(gamification.router)
 api_router.include_router(tournaments.router)
 api_router.include_router(ai.router)
+api_router.include_router(ai_advanced.router)
 api_router.include_router(organizations.router)
 api_router.include_router(billing.router)
 api_router.include_router(realtime.router)

@@ -10,6 +10,12 @@ import {
   LogOut,
   LayoutDashboard,
   Radio,
+  Bell,
+  Settings,
+  ClipboardCheck,
+  FolderKanban,
+  GraduationCap,
+  ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -17,12 +23,18 @@ const navItems = [
   { to: "/", label: "Command Deck", icon: LayoutDashboard },
   { to: "/arena", label: "Live Arena", icon: Radio, live: true },
   { to: "/challenges", label: "Quests", icon: Swords },
+  { to: "/organizer", label: "Organizer", icon: FolderKanban },
+  { to: "/evaluator", label: "Evaluator", icon: ClipboardCheck },
   { to: "/leaderboard", label: "Hall of Fame", icon: Trophy },
   { to: "/tournaments", label: "Tournaments", icon: Award },
   { to: "/teams", label: "Squads", icon: Users },
   { to: "/organizations", label: "Guilds", icon: Building2 },
   { to: "/billing", label: "Arena Pass", icon: CreditCard },
   { to: "/ai", label: "Coach", icon: Sparkles },
+  { to: "/notifications", label: "Alerts", icon: Bell },
+  { to: "/portfolio", label: "Portfolio", icon: GraduationCap },
+  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/admin", label: "Admin", icon: ShieldAlert },
 ];
 
 export function Layout() {
