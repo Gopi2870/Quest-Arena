@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     admin,
+    admin_security_v16,
     ai,
     ai_advanced,
     ai_v7,
@@ -49,6 +50,7 @@ api_router.include_router(auth.router)
 api_router.include_router(auth_identity.router)
 api_router.include_router(users.router)
 api_router.include_router(admin.router)
+api_router.include_router(admin_security_v16.router)
 api_router.include_router(portfolio.router)
 api_router.include_router(portfolio_v13.router)
 api_router.include_router(analytics.router)

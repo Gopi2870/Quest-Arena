@@ -2,7 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 15 Notifications & Communication
+## [Unreleased] - Phase 16 Administration & Security
+- Added `/api/v1/admin/security/events` (audit feed + failed-login burst abuse detection), `/moderation/challenges/{id}/archive`, `/moderation/organizations/{id}/verify`, `/moderation/users/{id}/role`, and `/health/operational` in `backend/app/api/v1/admin_security_v16.py`.
+- Integrated Operational Health & Security Events/Abuse Alerts into `frontend/src/pages/AdminDashboardPage.tsx`.
+- Added `backend/tests/test_admin_security_v16.py` (54 backend tests passing).
+
+## [v2.16.0] - Phase 15 Notifications & Communication
 - Added `DirectMessage` and `ScheduledReminder` models in `backend/app/models/messaging.py` and migration `0031_direct_messages_reminders`.
 - Added `/api/v1/communications/messages`, `/messages/inbox`, `/messages/{id}/read`, `/reminders`, `/reminders/my`, and `/reminders/dispatch` in `backend/app/api/v1/communications_v15.py`.
 - Integrated Direct Messaging compose & inbox into `frontend/src/pages/NotificationsPage.tsx`.

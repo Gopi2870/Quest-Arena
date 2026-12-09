@@ -21,19 +21,36 @@ interface Flag {
   description: string;
 }
 
+interface SecurityEventsPayload {
+  abuse_alerts: Array<{ email: string; failed_attempts_15m: number; severity: string }>;
+  recent_events: Array<{ id: number; action: string; resource_type: string; created_at: string }>;
+}
+
+interface OperationalHealth {
+  status: string;
+  database_connected: boolean;
+  providers: { sandbox: string; ai: string; billing: string };
+}
+
 export function AdminDashboardPage() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [flags, setFlags] = useState<Flag[]>([]);
+  const [securityEvents, setSecurityEvents] = useState<SecurityEventsPayload | null>(null);
+  const [opHealth, setOpHealth] = useState<OperationalHealth | null>(null);
   const [error, setError] = useState("");
 
   const load = async () => {
     try {
-      const [m, f] = await Promise.all([
+      const [m, f, sec, health] = await Promise.all([
         apiRequest<Metrics>("/admin/metrics"),
         apiRequest<Flag[]>("/admin/feature-flags"),
+        apiRequest<SecurityEventsPayload>("/admin/security/events").catch(() => null),
+        apiRequest<OperationalHealth>("/admin/health/operational").catch(() => null),
       ]);
       setMetrics(m);
       setFlags(f);
+      setSecurityEvents(sec);
+      setOpHealth(health);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Admin access required");
     }
@@ -111,6 +128,41 @@ export function AdminDashboardPage() {
           </div>
         )}
       </Card>
+
+      {opHealth && (
+        <Card title="Operational Health" subtitle="Database connectivity and active external provider adapters.">
+          <div className="flex flex-wrap gap-3 text-xs">
+            <Badge tone={opHealth.database_connected ? "emerald" : "rose"}>
+              DB: {opHealth.database_connected ? "Connected" : "Degraded"}
+            </Badge>
+            <Badge tone="indigo">Sandbox: {opHealth.providers.sandbox}</Badge>
+            <Badge tone="indigo">AI: {opHealth.providers.ai}</Badge>
+            <Badge tone="indigo">Billing: {opHealth.providers.billing}</Badge>
+          </div>
+        </Card>
+      )}
+
+      {securityEvents && (
+        <Card title="Security Events & Abuse Alerts">
+          {securityEvents.abuse_alerts.length > 0 && (
+            <div className="mb-3 space-y-1">
+              {securityEvents.abuse_alerts.map((a) => (
+                <Alert key={a.email} tone="error">
+                  Brute-force alert: {a.email} ({a.failed_attempts_15m} failed logins in 15m)
+                </Alert>
+              ))}
+            </div>
+          )}
+          <div className="space-y-2 text-xs">
+            {securityEvents.recent_events.slice(0, 8).map((ev) => (
+              <div key={ev.id} className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
+                <span className="font-mono">{ev.action} ({ev.resource_type})</span>
+                <span className="text-slate-500">{new Date(ev.created_at).toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
