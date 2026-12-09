@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 14 Monetization & Business Features
+## [Unreleased] - Phase 15 Notifications & Communication
+- Added `DirectMessage` and `ScheduledReminder` models in `backend/app/models/messaging.py` and migration `0031_direct_messages_reminders`.
+- Added `/api/v1/communications/messages`, `/messages/inbox`, `/messages/{id}/read`, `/reminders`, `/reminders/my`, and `/reminders/dispatch` in `backend/app/api/v1/communications_v15.py`.
+- Integrated Direct Messaging compose & inbox into `frontend/src/pages/NotificationsPage.tsx`.
+- Added `backend/tests/test_communications_v15.py` (53 backend tests passing).
+
+## [v2.15.0] - Phase 14 Monetization & Business Features
 - Added `PaidEvent` and `PaidEventTicket` models in `backend/app/models/billing_v14.py` and migration `0030_paid_events`.
 - Added tier entitlement enforcement (`TIER_ENTITLEMENTS`, `get_user_entitlements`, `require_entitlement`) in `backend/app/services/entitlements.py`.
 - Added `/api/v1/billing/entitlements/my`, `/premium-analytics`, `/paid-events`, and `/paid-events/{id}/purchase` (idempotent ticket checkout) in `backend/app/api/v1/billing_v14.py`.

@@ -17,6 +17,7 @@ from app.api.v1 import (
     challenge_v3,
     challenges,
     coding_engine,
+    communications_v15,
     design_engine,
     evaluator,
     gamification,
@@ -63,6 +64,7 @@ api_router.include_router(mentorship.router)
 api_router.include_router(snippets.router)
 api_router.include_router(rewards.router)
 api_router.include_router(notifications.router)
+api_router.include_router(communications_v15.router)
 api_router.include_router(challenge_v3.router)
 api_router.include_router(challenges.router)
 api_router.include_router(coding_engine.router)
