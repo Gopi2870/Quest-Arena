@@ -2,7 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 11 Organization Portal
+## [Unreleased] - Phase 12 Analytics & Leaderboards
+- Added `/api/v1/analytics/leaderboards/period` (`weekly` / `monthly`), `/platform/trends`, `/user/speed-accuracy`, and `/export/report.json` in `backend/app/api/v1/analytics_v12.py`.
+- Upgraded `frontend/src/pages/AnalyticsPage.tsx` with Speed & Accuracy metrics and Weekly Top XP Earners.
+- Added `backend/tests/test_analytics_leaderboards_v12.py` (50 backend tests passing).
+
+## [v2.12.0] - Phase 11 Organization Portal
 - Added `OrganizationDepartment` and `OrganizationInvitation` models in `backend/app/models/org_v11.py` and migration `0028_org_departments_invites`.
 - Added `/api/v1/organizations/{id}/departments`, `/invitations`, `/invitations/accept`, `/leaderboard`, and `/monitoring` with strict tenant isolation in `backend/app/api/v1/org_v11.py`.
 - Upgraded `frontend/src/pages/OrganizationsPage.tsx` with Departments, Member Email Invitations, and Organization Rankings.
