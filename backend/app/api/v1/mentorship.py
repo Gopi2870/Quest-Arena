@@ -1,0 +1,165 @@
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
+from app.models.user import User
+from app.services.gamification_service import award_xp
+
+router = APIRouter(prefix="/mentorship", tags=["Peer Mentorship"])
+
+
+class BecomeMentorRequest(BaseModel):
+    headline: str = Field(min_length=5, max_length=160)
+    specialties: list[str] = Field(default_factory=lambda: ["coding", "system-design"])
+
+
+class SessionRequest(BaseModel):
+    mentor_user_id: int
+    topic: str = Field(min_length=3, max_length=200)
+    notes: str = ""
+
+
+class SessionOut(BaseModel):
+    id: int
+    mentor_user_id: int
+    mentee_user_id: int
+    topic: str
+    notes: str
+    status: MentorshipStatus
+    xp_bounty: int
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+@router.get("/mentors")
+def list_mentors(db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(MentorProfile, User.username, User.level)
+        .join(User, User.id == MentorProfile.user_id)
+        .where(MentorProfile.is_available.is_(True))
+        .order_by(MentorProfile.sessions_completed.desc())
+    ).all()
+    return [
+        {
+            "id": mp.id,
+            "user_id": mp.user_id,
+            "username": uname,
+            "level": lvl,
+            "headline": mp.headline,
+            "specialties": mp.specialties,
+            "sessions_completed": mp.sessions_completed,
+        }
+        for mp, uname, lvl in rows
+    ]
+
+
+@router.post("/become-mentor", status_code=status.HTTP_201_CREATED)
+def become_mentor(
+    payload: BecomeMentorRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    profile = db.scalar(select(MentorProfile).where(MentorProfile.user_id == current_user.id))
+    if not profile:
+        profile = MentorProfile(
+            user_id=current_user.id,
+            headline=payload.headline,
+            specialties=payload.specialties,
+        )
+    else:
+        profile.headline = payload.headline
+        profile.specialties = payload.specialties
+        profile.is_available = True
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return {
+        "id": profile.id,
+        "user_id": profile.user_id,
+        "headline": profile.headline,
+        "specialties": profile.specialties,
+    }
+
+
+@router.get("/sessions/my", response_model=list[SessionOut])
+def my_mentorship_sessions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(MentorshipSession)
+        .where(
+            or_(
+                MentorshipSession.mentor_user_id == current_user.id,
+                MentorshipSession.mentee_user_id == current_user.id,
+            )
+        )
+        .order_by(MentorshipSession.created_at.desc())
+    )
+    return list(db.scalars(stmt).all())
+
+
+@router.post("/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
+def request_session(
+    payload: SessionRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.mentor_user_id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot request mentorship from yourself")
+    mentor = db.scalar(select(MentorProfile).where(MentorProfile.user_id == payload.mentor_user_id))
+    if not mentor:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mentor profile not found")
+
+    sess = MentorshipSession(
+        mentor_user_id=payload.mentor_user_id,
+        mentee_user_id=current_user.id,
+        topic=payload.topic,
+        notes=payload.notes,
+    )
+    db.add(sess)
+    db.commit()
+    db.refresh(sess)
+    return sess
+
+
+@router.post("/sessions/{session_id}/complete", response_model=SessionOut)
+def complete_session(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sess = db.get(MentorshipSession, session_id)
+    if not sess:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    if sess.mentee_user_id != current_user.id and sess.mentor_user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a participant in this session")
+    if sess.status == MentorshipStatus.COMPLETED:
+        return sess
+
+    sess.status = MentorshipStatus.COMPLETED
+    sess.completed_at = datetime.now(UTC)
+    db.add(sess)
+
+    mentor_profile = db.scalar(select(MentorProfile).where(MentorProfile.user_id == sess.mentor_user_id))
+    if mentor_profile:
+        mentor_profile.sessions_completed += 1
+        db.add(mentor_profile)
+
+    award_xp(
+        db,
+        user_id=sess.mentor_user_id,
+        amount=sess.xp_bounty,
+        reason=f"Completed mentorship session: {sess.topic}",
+        reference_key=f"mentorship:{sess.id}:mentor:{sess.mentor_user_id}",
+    )
+    db.commit()
+    db.refresh(sess)
+    return sess
