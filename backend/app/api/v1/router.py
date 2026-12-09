@@ -7,13 +7,17 @@ from app.api.v1 import (
     billing,
     challenges,
     gamification,
+    notifications,
     organizations,
     realtime,
     tournaments,
+    users,
 )
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(users.router)
+api_router.include_router(notifications.router)
 api_router.include_router(challenges.router)
 api_router.include_router(assessments.router)
 api_router.include_router(gamification.router)

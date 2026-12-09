@@ -1,7 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
@@ -12,6 +16,7 @@ from app.core.security import (
     require_roles,
     verify_password,
 )
+from app.models.auth_ext import UserSession
 from app.models.user import User, UserRole
 from app.schemas.auth import (
     AuthResponse,
@@ -22,12 +27,26 @@ from app.schemas.auth import (
     UserRegisterRequest,
     UserUpdateRequest,
 )
+from app.services.audit_service import record_audit_event
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+def _create_session(db: Session, user: User, request: Request, action: str) -> None:
+    settings = get_settings()
+    sess = UserSession(
+        user_id=user.id,
+        token_jti=uuid.uuid4().hex,
+        ip_address=request.client.host if request.client else "",
+        user_agent=request.headers.get("user-agent", "")[:255],
+        expires_at=datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    )
+    db.add(sess)
+    record_audit_event(db, action=action, resource_type="user", resource_id=user.id, user_id=user.id, request=request)
+
+
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
+def register(payload: UserRegisterRequest, request: Request, db: Session = Depends(get_db)):
     existing = db.scalar(
         select(User).where(or_(User.email == payload.email.lower(), User.username == payload.username))
     )
@@ -45,6 +64,8 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
         role=UserRole.USER,
     )
     db.add(user)
+    db.flush()
+    _create_session(db, user, request, "auth.register")
     db.commit()
     db.refresh(user)
 
@@ -56,9 +77,17 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: UserLoginRequest, db: Session = Depends(get_db)):
+def login(payload: UserLoginRequest, request: Request, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if not user or not verify_password(payload.password, user.hashed_password):
+        record_audit_event(
+            db,
+            action="auth.login_failed",
+            resource_type="user",
+            resource_id=payload.email.lower(),
+            request=request,
+        )
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -68,6 +97,9 @@ def login(payload: UserLoginRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is deactivated",
         )
+
+    _create_session(db, user, request, "auth.login")
+    db.commit()
 
     tokens = TokenResponse(
         access_token=create_access_token(user.id, user.role.value),

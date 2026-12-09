@@ -13,6 +13,10 @@ import { AIStudioPage } from "./pages/AIStudioPage";
 import { OrganizationsPage } from "./pages/OrganizationsPage";
 import { BillingPage } from "./pages/BillingPage";
 import { LiveArenaPage } from "./pages/LiveArenaPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { UserProfilePage } from "./pages/UserProfilePage";
+import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
   return (
@@ -32,6 +36,23 @@ export function App() {
             <Route path="/ai" element={<AIStudioPage />} />
             <Route path="/organizations" element={<OrganizationsPage />} />
             <Route path="/billing" element={<BillingPage />} />
+            <Route path="/profile/:username" element={<UserProfilePage />} />
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute>
+                  <NotificationsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
           </Route>
         </Routes>
       </BrowserRouter>
