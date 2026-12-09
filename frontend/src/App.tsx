@@ -22,6 +22,7 @@ import { PortfolioPage } from "./pages/PortfolioPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { DeveloperPortalPage } from "./pages/DeveloperPortalPage";
+import { LandingPage } from "./pages/LandingPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
@@ -31,6 +32,7 @@ export function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/welcome" element={<LandingPage />} />
             <Route path="/arena" element={<LiveArenaPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
