@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
-import { Award, CheckCircle2, GraduationCap } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Award, CheckCircle2, GraduationCap, Search } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 
@@ -17,10 +19,57 @@ interface PortfolioData {
 
 export function PortfolioPage() {
   const [data, setData] = useState<PortfolioData | null>(null);
+  const [isPublic, setIsPublic] = useState(true);
+  const [headline, setHeadline] = useState("");
+  const [githubUsername, setGithubUsername] = useState("");
+  const [skillsText, setSkillsText] = useState("");
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifyMsg, setVerifyMsg] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     void apiRequest<PortfolioData>("/portfolio/me").then(setData).catch(() => {});
+    void apiRequest<{
+      is_public: boolean;
+      headline: string;
+      github_username: string;
+      skills: string[];
+    }>("/portfolio/settings")
+      .then((s) => {
+        setIsPublic(s.is_public);
+        setHeadline(s.headline);
+        setGithubUsername(s.github_username);
+        setSkillsText((s.skills || []).join(", "));
+      })
+      .catch(() => {});
   }, []);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiRequest("/portfolio/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        is_public: isPublic,
+        headline,
+        github_username: githubUsername,
+        skills: skillsText.split(",").map((s) => s.trim()).filter(Boolean),
+      }),
+    });
+    setNotice("Portfolio settings saved.");
+  };
+
+  const handleVerifyCert = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifyCode.trim()) return;
+    try {
+      const res = await apiRequest<{ valid: boolean; title: string; holder_username: string }>(
+        `/portfolio/certificates/verify/${verifyCode.trim()}`
+      );
+      setVerifyMsg(`Valid certificate: "${res.title}" awarded to @${res.holder_username}`);
+    } catch {
+      setVerifyMsg("Certificate code not found.");
+    }
+  };
 
   if (!data) {
     return <div className="text-slate-400">Loading portfolio...</div>;
@@ -82,6 +131,57 @@ export function PortfolioPage() {
           ))}
         </div>
       </div>
+
+      {notice && <Alert tone="success">{notice}</Alert>}
+
+      <Card title="Portfolio Sharing & GitHub Integration" subtitle="Control public visibility and showcase your skills.">
+        <form onSubmit={handleSaveSettings} className="space-y-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+            <span>Make my portfolio publicly shareable</span>
+          </label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={headline}
+              onChange={(e) => setHeadline(e.target.value)}
+              placeholder="Headline (e.g. Systems & ML Engineer)"
+              className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+            />
+            <input
+              type="text"
+              value={githubUsername}
+              onChange={(e) => setGithubUsername(e.target.value)}
+              placeholder="GitHub username"
+              className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+            />
+          </div>
+          <input
+            type="text"
+            value={skillsText}
+            onChange={(e) => setSkillsText(e.target.value)}
+            placeholder="Skills (comma-separated, e.g. Python, FastAPI, React)"
+            className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+          />
+          <Button type="submit" size="sm">Save Portfolio Settings</Button>
+        </form>
+      </Card>
+
+      <Card title="Verify a Certificate" subtitle="Enter a QA-... verification code to validate authenticity.">
+        <form onSubmit={handleVerifyCert} className="flex gap-2">
+          <input
+            type="text"
+            value={verifyCode}
+            onChange={(e) => setVerifyCode(e.target.value)}
+            placeholder="QA-..."
+            className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+          />
+          <Button type="submit" size="sm" variant="secondary">
+            <Search className="w-4 h-4" /> Verify
+          </Button>
+        </form>
+        {verifyMsg && <div className="mt-3 text-xs text-indigo-300">{verifyMsg}</div>}
+      </Card>
     </div>
   );
 }
