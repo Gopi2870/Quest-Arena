@@ -49,6 +49,7 @@ from app.models.platform import FeatureFlag
 from app.models.promo import PromoCode
 from app.models.question_bank import QuestionBankItem
 from app.models.rewards import DailyCheckIn, ReferralInvite
+from app.models.rewards_v2 import RewardCatalogItem, RewardRedemption, RewardRule
 from app.models.season import Season, SeasonStanding
 from app.models.snippet import CodeSnippet
 from app.models.solution import SharedSolution
@@ -148,4 +149,7 @@ __all__ = [
     "CodeSnippet",
     "DailyCheckIn",
     "ReferralInvite",
+    "RewardCatalogItem",
+    "RewardRedemption",
+    "RewardRule",
 ]

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Trophy, Award, Flame, Swords } from "lucide-react";
+import { Trophy, Award, Flame, Gift, Swords } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { Alert } from "../components/ui/Alert";
+import { Button } from "../components/ui/Button";
 import { Tabs } from "../components/ui/Tabs";
 import { useAuth } from "../context/AuthContext";
 
@@ -32,17 +34,43 @@ interface BadgeItem {
   unlocked: boolean;
 }
 
+interface RewardCatalogEntry {
+  id: number;
+  code: string;
+  title: string;
+  description: string;
+  xp_cost: number;
+  category: string;
+  stock_remaining: number | null;
+}
+
 export function LeaderboardPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [tab, setTab] = useState<"global" | "elo" | "coding" | "quiz">("global");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [eloEntries, setEloEntries] = useState<EloEntry[]>([]);
   const [catEntries, setCatEntries] = useState<Array<{ rank: number; username: string; passed_count: number; average_score: number }>>([]);
   const [badges, setBadges] = useState<BadgeItem[]>([]);
+  const [catalog, setCatalog] = useState<RewardCatalogEntry[]>([]);
+  const [rewardMsg, setRewardMsg] = useState("");
 
   useEffect(() => {
     void apiRequest<BadgeItem[]>("/gamification/badges").then(setBadges).catch(() => {});
+    void apiRequest<RewardCatalogEntry[]>("/gamification/rewards/catalog").then(setCatalog).catch(() => {});
   }, [user]);
+
+  const handleRedeem = async (item: RewardCatalogEntry) => {
+    try {
+      const res = await apiRequest<{ title: string; remaining_xp: number }>(`/gamification/rewards/${item.id}/redeem`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setRewardMsg(`Redeemed "${res.title}"! Remaining XP: ${res.remaining_xp}`);
+      await refreshUser();
+    } catch (err) {
+      setRewardMsg(err instanceof Error ? err.message : "Could not redeem reward.");
+    }
+  };
 
   useEffect(() => {
     if (tab === "global") {
@@ -179,6 +207,29 @@ export function LeaderboardPage() {
               <div className="text-xs text-amber-400 mt-2">
                 {b.unlocked ? "Unlocked ✓" : `Requires ${b.xp_threshold} XP`}
               </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <h2 className="text-xl font-bold mb-3 flex items-center gap-2">
+          <Gift className="w-5 h-5 text-amber-400" /> XP Reward Store
+        </h2>
+        {rewardMsg && <div className="mb-3"><Alert tone="info">{rewardMsg}</Alert></div>}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {catalog.map((item) => (
+            <div key={item.id} className="p-4 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-4">
+              <div>
+                <div className="font-semibold">{item.title}</div>
+                <div className="text-xs text-slate-400 mt-0.5">{item.description}</div>
+                <div className="text-xs text-amber-400 mt-1">{item.xp_cost} XP</div>
+              </div>
+              {user && (
+                <Button size="sm" variant="secondary" onClick={() => void handleRedeem(item)}>
+                  Redeem
+                </Button>
+              )}
             </div>
           ))}
         </div>
