@@ -37,6 +37,11 @@ export function AIStudioPage() {
   const [goal, setGoal] = useState("Master Algorithms");
   const [codeInput, setCodeInput] = useState("def solve(n):\n    return n * 2\n");
   const [explanation, setExplanation] = useState("");
+  const [reviewResult, setReviewResult] = useState<{
+    quality_score: number;
+    suggestions: string[];
+  } | null>(null);
+  const [usageAnalytics, setUsageAnalytics] = useState<{ total_requests: number } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -46,6 +51,7 @@ export function AIStudioPage() {
       .catch(() => {});
     void apiRequest<MentorMessage[]>("/ai/mentor/history").then(setMentorMsgs).catch(() => {});
     void apiRequest<LearningPathItem[]>("/ai/learning-paths").then(setPaths).catch(() => {});
+    void apiRequest<{ total_requests: number }>("/ai/usage/analytics").then(setUsageAnalytics).catch(() => {});
   }, [user]);
 
   const sendMentor = async (e: React.FormEvent) => {
@@ -75,6 +81,14 @@ export function AIStudioPage() {
       body: JSON.stringify({ code: codeInput, language: "python" }),
     });
     setExplanation(res.summary);
+  };
+
+  const runCodeReview = async () => {
+    const res = await apiRequest<{ quality_score: number; suggestions: string[] }>("/ai/code-review", {
+      method: "POST",
+      body: JSON.stringify({ code: codeInput, language: "python" }),
+    });
+    setReviewResult(res);
   };
 
   if (!user) {
@@ -200,17 +214,33 @@ export function AIStudioPage() {
       )}
 
       {tab === "tools" && (
-        <Card title="AST + AI Code Explainer">
+        <Card
+          title="AST + AI Code Explainer & Reviewer"
+          actions={usageAnalytics && <Badge tone="indigo">{usageAnalytics.total_requests} AI requests</Badge>}
+        >
           <textarea
             rows={6}
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value)}
             className="w-full font-mono text-sm p-3 rounded-lg bg-slate-950 border border-slate-700 mb-3"
           />
-          <Button onClick={() => void explain()}>Explain Code</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void explain()}>Explain Code</Button>
+            <Button variant="secondary" onClick={() => void runCodeReview()}>Run Code Review</Button>
+          </div>
           {explanation && (
             <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-indigo-500/30 text-sm text-slate-200">
               {explanation}
+            </div>
+          )}
+          {reviewResult && (
+            <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-emerald-500/30 text-sm text-slate-200 space-y-1">
+              <div className="font-semibold text-emerald-300">Quality Score: {reviewResult.quality_score}/100</div>
+              <ul className="list-disc pl-5 text-xs text-slate-300">
+                {reviewResult.suggestions.map((s, idx) => (
+                  <li key={idx}>{s}</li>
+                ))}
+              </ul>
             </div>
           )}
         </Card>
