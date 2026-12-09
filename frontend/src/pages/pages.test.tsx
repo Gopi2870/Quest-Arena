@@ -23,6 +23,7 @@ import { EvaluatorWorkspacePage } from "./EvaluatorWorkspacePage";
 import { OrganizerDashboardPage } from "./OrganizerDashboardPage";
 import { PortfolioPage } from "./PortfolioPage";
 import { SettingsPage } from "./SettingsPage";
+import { StudyRoomsPage } from "./StudyRoomsPage";
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(
@@ -102,5 +103,8 @@ describe("QuestArena Pages", () => {
 
     renderWithProviders(<SettingsPage />);
     expect(screen.getByText("Account & Security Settings")).toBeInTheDocument();
+
+    renderWithProviders(<StudyRoomsPage />);
+    expect(screen.getByText("Collaborative Study Rooms")).toBeInTheDocument();
   });
 });
