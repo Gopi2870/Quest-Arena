@@ -30,10 +30,30 @@ interface TournamentDetail extends Tournament {
   matches: Match[];
 }
 
+interface LeagueRow {
+  rank: number;
+  team_id: number;
+  team_name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  points: number;
+  score_diff: number;
+}
+
+interface TournamentAnalytics {
+  registered_teams: number;
+  total_matches: number;
+  completed_matches: number;
+  completion_rate_percent: number;
+}
+
 export function TournamentsPage() {
   const { user } = useAuth();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [selected, setSelected] = useState<TournamentDetail | null>(null);
+  const [leagueTable, setLeagueTable] = useState<LeagueRow[]>([]);
+  const [tAnalytics, setTAnalytics] = useState<TournamentAnalytics | null>(null);
   const [title, setTitle] = useState("");
   const [xpPrize, setXpPrize] = useState(500);
   const [teamIdInput, setTeamIdInput] = useState("");
@@ -60,8 +80,14 @@ export function TournamentsPage() {
   };
 
   const selectTournament = async (id: number) => {
-    const detail = await apiRequest<TournamentDetail>(`/tournaments/${id}`);
+    const [detail, league, stats] = await Promise.all([
+      apiRequest<TournamentDetail>(`/tournaments/${id}`),
+      apiRequest<{ standings: LeagueRow[] }>(`/tournaments/${id}/league-table`).catch(() => ({ standings: [] })),
+      apiRequest<TournamentAnalytics>(`/tournaments/${id}/analytics`).catch(() => null),
+    ]);
     setSelected(detail);
+    setLeagueTable(league.standings);
+    setTAnalytics(stats);
   };
 
   const handleRegisterTeam = async () => {
@@ -208,6 +234,53 @@ export function TournamentsPage() {
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {tAnalytics && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs pt-2">
+              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+                <div className="text-slate-400">Teams</div>
+                <div className="font-bold text-base">{tAnalytics.registered_teams}</div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+                <div className="text-slate-400">Matches</div>
+                <div className="font-bold text-base">{tAnalytics.completed_matches}/{tAnalytics.total_matches}</div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+                <div className="text-slate-400">Completion</div>
+                <div className="font-bold text-base text-emerald-400">{tAnalytics.completion_rate_percent}%</div>
+              </div>
+            </div>
+          )}
+
+          {leagueTable.length > 0 && (
+            <div className="space-y-2 pt-2">
+              <h3 className="font-semibold text-sm text-slate-300">League Standings</h3>
+              <div className="overflow-x-auto rounded-lg border border-slate-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-950 text-slate-400">
+                    <tr>
+                      <th className="px-3 py-2">#</th>
+                      <th className="px-3 py-2">Team</th>
+                      <th className="px-3 py-2">W-L</th>
+                      <th className="px-3 py-2">Diff</th>
+                      <th className="px-3 py-2 text-right">Pts</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800">
+                    {leagueTable.map((row) => (
+                      <tr key={row.team_id}>
+                        <td className="px-3 py-2">{row.rank}</td>
+                        <td className="px-3 py-2 font-medium">{row.team_name}</td>
+                        <td className="px-3 py-2">{row.wins}-{row.losses}</td>
+                        <td className="px-3 py-2">{row.score_diff}</td>
+                        <td className="px-3 py-2 text-right font-bold text-amber-400">{row.points}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
