@@ -2,7 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 16 Administration & Security
+## [Unreleased] - Phase 17 Advanced Testing & Reliability
+- Added duplicate tournament match result guard (`409 Conflict`) in `backend/app/api/v1/tournaments.py`.
+- Added `backend/tests/test_reliability_and_failure_modes_v17.py` covering AI provider failure fallback, local sandbox timeout (`124`), Stripe webhook HMAC signature verification, XP idempotency, and duplicate match result protection (58 backend tests passing).
+- Expanded `frontend/src/pages/pages.test.tsx` (10 frontend Vitest tests passing).
+
+## [v2.17.0] - Phase 16 Administration & Security
 - Added `/api/v1/admin/security/events` (audit feed + failed-login burst abuse detection), `/moderation/challenges/{id}/archive`, `/moderation/organizations/{id}/verify`, `/moderation/users/{id}/role`, and `/health/operational` in `backend/app/api/v1/admin_security_v16.py`.
 - Integrated Operational Health & Security Events/Abuse Alerts into `frontend/src/pages/AdminDashboardPage.tsx`.
 - Added `backend/tests/test_admin_security_v16.py` (54 backend tests passing).

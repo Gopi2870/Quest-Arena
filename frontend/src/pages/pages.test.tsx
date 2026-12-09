@@ -115,4 +115,15 @@ describe("QuestArena Pages", () => {
     renderWithProviders(<PlaygroundPage />);
     expect(screen.getByText("Code Playground")).toBeInTheDocument();
   });
+
+  it("renders Phase 2-16 upgraded sections (Billing events, Notifications DM, Settings MFA)", () => {
+    renderWithProviders(<BillingPage />);
+    expect(screen.getByText("Hosted Paid Events & Tickets")).toBeInTheDocument();
+
+    renderWithProviders(<NotificationsPage />);
+    expect(screen.getByText("Direct Messages")).toBeInTheDocument();
+
+    renderWithProviders(<SettingsPage />);
+    expect(screen.getByText("Email Verification & MFA")).toBeInTheDocument();
+  });
 });
