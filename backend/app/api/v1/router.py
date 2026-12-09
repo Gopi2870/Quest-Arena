@@ -23,6 +23,7 @@ from app.api.v1 import (
     mentorship,
     notifications,
     org_ext,
+    org_v11,
     organizations,
     portfolio,
     question_bank,
@@ -74,5 +75,6 @@ api_router.include_router(ai_advanced.router)
 api_router.include_router(ai_v7.router)
 api_router.include_router(organizations.router)
 api_router.include_router(org_ext.router)
+api_router.include_router(org_v11.router)
 api_router.include_router(billing.router)
 api_router.include_router(realtime.router)
