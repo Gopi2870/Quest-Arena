@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Plus, BarChart3, Lock } from "lucide-react";
+import { Building2, Plus, BarChart3, Lock, Megaphone, Users } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
 
 interface Organization {
@@ -19,15 +20,32 @@ interface OrgAnalytics {
   top_performers: Array<{ username: string; xp: number; level: number }>;
 }
 
+interface Cohort {
+  id: number;
+  name: string;
+  description: string;
+}
+
+interface Announcement {
+  id: number;
+  title: string;
+  body: string;
+}
+
 export function OrganizationsPage() {
   const { user } = useAuth();
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [selectedOrg, setSelectedOrg] = useState<Organization | null>(null);
   const [analytics, setAnalytics] = useState<OrgAnalytics | null>(null);
   const [orgChallenges, setOrgChallenges] = useState<Array<{ id: number; title: string; category: string }>>([]);
+  const [cohorts, setCohorts] = useState<Cohort[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [name, setName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [chTitle, setChTitle] = useState("");
+  const [cohortName, setCohortName] = useState("");
+  const [annTitle, setAnnTitle] = useState("");
+  const [annBody, setAnnBody] = useState("");
   const [message, setMessage] = useState("");
 
   const loadOrgs = async () => {
@@ -42,12 +60,16 @@ export function OrganizationsPage() {
 
   const selectOrg = async (org: Organization) => {
     setSelectedOrg(org);
-    const [an, chs] = await Promise.all([
+    const [an, chs, coh, anns] = await Promise.all([
       apiRequest<OrgAnalytics>(`/organizations/${org.id}/analytics`),
       apiRequest<Array<{ id: number; title: string; category: string }>>(`/organizations/${org.id}/challenges`),
+      apiRequest<Cohort[]>(`/organizations/${org.id}/cohorts`),
+      apiRequest<Announcement[]>(`/organizations/${org.id}/announcements`),
     ]);
     setAnalytics(an);
     setOrgChallenges(chs);
+    setCohorts(coh);
+    setAnnouncements(anns);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -87,6 +109,29 @@ export function OrganizationsPage() {
     await selectOrg(selectedOrg);
   };
 
+  const handleCreateCohort = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrg) return;
+    await apiRequest(`/organizations/${selectedOrg.id}/cohorts`, {
+      method: "POST",
+      body: JSON.stringify({ name: cohortName }),
+    });
+    setCohortName("");
+    await selectOrg(selectedOrg);
+  };
+
+  const handleCreateAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrg) return;
+    await apiRequest(`/organizations/${selectedOrg.id}/announcements`, {
+      method: "POST",
+      body: JSON.stringify({ title: annTitle, body: annBody }),
+    });
+    setAnnTitle("");
+    setAnnBody("");
+    await selectOrg(selectedOrg);
+  };
+
   if (!user) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-slate-300">
@@ -101,7 +146,7 @@ export function OrganizationsPage() {
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <Building2 className="w-6 h-6 text-indigo-400" /> Organization Ecosystem
         </h1>
-        <p className="text-slate-400 text-sm">Manage private competitions, cohorts, and organization analytics.</p>
+        <p className="text-slate-400 text-sm">Manage private competitions, cohorts, announcements, and analytics.</p>
       </div>
 
       {message && <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-sm">{message}</div>}
@@ -152,7 +197,7 @@ export function OrganizationsPage() {
       </div>
 
       {selectedOrg && analytics && (
-        <div className="bg-slate-900 border border-indigo-500/40 rounded-2xl p-6 space-y-5">
+        <div className="bg-slate-900 border border-indigo-500/40 rounded-2xl p-6 space-y-6">
           <h2 className="text-xl font-bold flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-indigo-400" /> {selectedOrg.name} — Analytics
           </h2>
@@ -202,6 +247,63 @@ export function OrganizationsPage() {
               ))}
             </div>
           )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-slate-800">
+            <div className="space-y-3">
+              <h3 className="font-semibold flex items-center gap-2 text-sm">
+                <Users className="w-4 h-4 text-indigo-400" /> Cohorts ({cohorts.length})
+              </h3>
+              <form onSubmit={handleCreateCohort} className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Cohort name"
+                  value={cohortName}
+                  onChange={(e) => setCohortName(e.target.value)}
+                  className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+                />
+                <Button type="submit" size="sm">Add Cohort</Button>
+              </form>
+              {cohorts.map((c) => (
+                <div key={c.id} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sm">
+                  {c.name}
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="font-semibold flex items-center gap-2 text-sm">
+                <Megaphone className="w-4 h-4 text-amber-400" /> Announcements ({announcements.length})
+              </h3>
+              <form onSubmit={handleCreateAnnouncement} className="space-y-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Announcement title"
+                  value={annTitle}
+                  onChange={(e) => setAnnTitle(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Message..."
+                    value={annBody}
+                    onChange={(e) => setAnnBody(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+                  />
+                  <Button type="submit" size="sm" variant="secondary">Broadcast</Button>
+                </div>
+              </form>
+              {announcements.map((a) => (
+                <div key={a.id} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sm">
+                  <div className="font-semibold">{a.title}</div>
+                  <div className="text-xs text-slate-400">{a.body}</div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

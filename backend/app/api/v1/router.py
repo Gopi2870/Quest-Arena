@@ -20,6 +20,7 @@ from app.api.v1 import (
     portfolio,
     question_bank,
     realtime,
+    rewards,
     seasons,
     snippets,
     solutions,
@@ -43,6 +44,7 @@ api_router.include_router(solutions.router)
 api_router.include_router(study_rooms.router)
 api_router.include_router(mentorship.router)
 api_router.include_router(snippets.router)
+api_router.include_router(rewards.router)
 api_router.include_router(notifications.router)
 api_router.include_router(challenges.router)
 api_router.include_router(challenge_ext.router)

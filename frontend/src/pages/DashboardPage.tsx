@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Swords, Trophy, Flame, Radio, Zap } from "lucide-react";
+import { Swords, Trophy, Flame, Radio, Zap, Gift } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import type { Challenge } from "./ChallengesPage";
@@ -13,14 +13,27 @@ interface ArenaRoomSummary {
 }
 
 export function DashboardPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [rooms, setRooms] = useState<ArenaRoomSummary[]>([]);
   const [quests, setQuests] = useState<Challenge[]>([]);
+  const [checkinMsg, setCheckinMsg] = useState("");
 
   useEffect(() => {
     void apiRequest<ArenaRoomSummary[]>("/arena/rooms").then(setRooms).catch(() => {});
     void apiRequest<Challenge[]>("/challenges").then((d) => setQuests(d.slice(0, 3))).catch(() => {});
   }, []);
+
+  const handleDailyCheckin = async () => {
+    const res = await apiRequest<{ already_checked_in: boolean; xp_awarded: number }>("/rewards/daily-checkin", {
+      method: "POST",
+    });
+    setCheckinMsg(
+      res.already_checked_in
+        ? "Already claimed today's check-in bonus!"
+        : `Claimed +${res.xp_awarded} daily check-in XP!`
+    );
+    await refreshUser();
+  };
 
   return (
     <div className="space-y-8">
@@ -42,10 +55,16 @@ export function DashboardPage() {
           <Link to="/challenges" className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-sm">
             Play Quests
           </Link>
-          <Link to="/tournaments" className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-medium text-sm">
-            Tournaments
-          </Link>
+          {user && (
+            <button
+              onClick={() => void handleDailyCheckin()}
+              className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 font-bold text-sm"
+            >
+              <Gift className="w-4 h-4" /> Daily Check-In
+            </button>
+          )}
         </div>
+        {checkinMsg && <div className="mt-3 text-sm text-amber-300 font-medium">{checkinMsg}</div>}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
