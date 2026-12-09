@@ -11,6 +11,7 @@ from app.models.auth_ext import (
     UserSession,
 )
 from app.models.billing import Invoice, Subscription, SubscriptionStatus, SubscriptionTier
+from app.models.billing_v14 import PaidEvent, PaidEventTicket
 from app.models.certificate import Certificate
 from app.models.challenge import (
     Challenge,
@@ -106,6 +107,8 @@ __all__ = [
     "SubscriptionTier",
     "SubscriptionStatus",
     "Invoice",
+    "PaidEvent",
+    "PaidEventTicket",
     "AuditLog",
     "Notification",
     "NotificationCategory",

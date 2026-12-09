@@ -2,7 +2,14 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 13 Portfolio & Certificates
+## [Unreleased] - Phase 14 Monetization & Business Features
+- Added `PaidEvent` and `PaidEventTicket` models in `backend/app/models/billing_v14.py` and migration `0030_paid_events`.
+- Added tier entitlement enforcement (`TIER_ENTITLEMENTS`, `get_user_entitlements`, `require_entitlement`) in `backend/app/services/entitlements.py`.
+- Added `/api/v1/billing/entitlements/my`, `/premium-analytics`, `/paid-events`, and `/paid-events/{id}/purchase` (idempotent ticket checkout) in `backend/app/api/v1/billing_v14.py`.
+- Integrated Hosted Paid Events & Ticket Checkout into `frontend/src/pages/BillingPage.tsx`.
+- Added `backend/tests/test_billing_monetization_v14.py` (52 backend tests passing).
+
+## [v2.14.0] - Phase 13 Portfolio & Certificates
 - Added `PortfolioProfile` model and migration `0029_portfolio_settings`.
 - Added `/api/v1/portfolio/settings` (`GET`/`PUT`) and `/api/v1/portfolio/public/{username}` with privacy enforcement, GitHub profile integration, skills, and verified challenge/tournament history in `backend/app/api/v1/portfolio_v13.py`.
 - Upgraded `frontend/src/pages/PortfolioPage.tsx` with portfolio visibility/GitHub settings and certificate verification lookup.
