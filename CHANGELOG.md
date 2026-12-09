@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 3 Advanced Challenge Platform
+## [Unreleased] - Phase 4 Coding Execution Engine
+- Added `LANGUAGE_REGISTRY` and hidden test-case redaction (`[hidden]`) in `backend/app/services/coding_sandbox.py`.
+- Added `/api/v1/coding/languages`, `/providers/health`, `/jobs/my`, and `/jobs/{job_id}/retry` in `backend/app/api/v1/coding_engine.py`.
+- Upgraded `frontend/src/pages/PlaygroundPage.tsx` with language selector, provider health badge, and execution job retry UI.
+- Added `backend/tests/test_coding_engine_v4.py` (42 backend tests passing).
+
+## [v2.4.0] - Phase 3 Advanced Challenge Platform
 - Added `ChallengeTemplate`, `ChallengeVersion`, and `ChallengePrerequisite` models in `backend/app/models/challenge_v3.py` and migration `0023_challenge_v3`.
 - Added `/api/v1/challenges/templates`, `/instantiate`, `/versions`, and `/prerequisites` endpoints in `backend/app/api/v1/challenge_v3.py`.
 - Upgraded `frontend/src/pages/OrganizerDashboardPage.tsx` with challenge template authoring, one-click quest instantiation, and version snapshots.
