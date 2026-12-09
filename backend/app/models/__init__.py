@@ -23,8 +23,10 @@ from app.models.challenge_ext import (
 from app.models.design_review import DesignReview
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
+from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
 from app.models.platform import FeatureFlag
+from app.models.promo import PromoCode
 from app.models.team_ext import TeamMessage
 from app.models.tournament import (
     MatchStatus,
@@ -89,4 +91,8 @@ __all__ = [
     "FeatureFlag",
     "WebhookEndpoint",
     "WebhookDelivery",
+    "OrganizationCohort",
+    "CohortMember",
+    "OrganizationAnnouncement",
+    "PromoCode",
 ]
