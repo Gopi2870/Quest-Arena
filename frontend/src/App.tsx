@@ -23,6 +23,7 @@ import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { DeveloperPortalPage } from "./pages/DeveloperPortalPage";
 import { LandingPage } from "./pages/LandingPage";
+import { QuestionBankPage } from "./pages/QuestionBankPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
@@ -33,6 +34,7 @@ export function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/welcome" element={<LandingPage />} />
+            <Route path="/question-bank" element={<QuestionBankPage />} />
             <Route path="/arena" element={<LiveArenaPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
