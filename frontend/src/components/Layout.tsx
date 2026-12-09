@@ -25,6 +25,7 @@ import {
   Code2,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 const navItems = [
   { to: "/", label: "Command Deck", icon: LayoutDashboard },
@@ -58,7 +59,13 @@ export function Layout() {
 
   return (
     <div className="min-h-screen flex bg-slate-950 text-slate-100">
-      <aside className="w-64 border-r border-slate-800 bg-slate-900/70 p-4 flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-indigo-600 focus:text-white focus:text-sm focus:font-semibold"
+      >
+        Skip to main content
+      </a>
+      <aside aria-label="Primary navigation" className="w-64 border-r border-slate-800 bg-slate-900/70 p-4 flex flex-col">
         <Link to="/" className="flex items-center gap-2.5 px-2 py-3 mb-6">
           <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-rose-500 to-indigo-600 flex items-center justify-center font-black text-white shadow-lg">
             QA
@@ -76,6 +83,7 @@ export function Layout() {
               <Link
                 key={to}
                 to={to}
+                aria-current={active ? "page" : undefined}
                 className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                   active
                     ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/30"
@@ -134,8 +142,10 @@ export function Layout() {
         )}
       </aside>
 
-      <main className="flex-1 p-8 overflow-y-auto">
-        <Outlet />
+      <main id="main-content" tabIndex={-1} className="flex-1 p-8 overflow-y-auto focus:outline-none">
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );

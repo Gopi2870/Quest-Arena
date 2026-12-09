@@ -12,16 +12,33 @@ interface ArenaRoomSummary {
   player_count: number;
 }
 
+interface RewardsSummary {
+  checked_in_today: boolean;
+  checkin_date: string;
+  streak_days: number;
+  total_checkins: number;
+  redeemed_referrals: number;
+  active_referral_code: string | null;
+  next_checkin_xp: number;
+}
+
 export function DashboardPage() {
   const { user, refreshUser } = useAuth();
   const [rooms, setRooms] = useState<ArenaRoomSummary[]>([]);
   const [quests, setQuests] = useState<Challenge[]>([]);
   const [checkinMsg, setCheckinMsg] = useState("");
+  const [rewards, setRewards] = useState<RewardsSummary | null>(null);
+  const [referralInput, setReferralInput] = useState("");
 
   useEffect(() => {
     void apiRequest<ArenaRoomSummary[]>("/arena/rooms").then(setRooms).catch(() => {});
     void apiRequest<Challenge[]>("/challenges").then((d) => setQuests(d.slice(0, 3))).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void apiRequest<RewardsSummary>("/rewards/summary").then(setRewards).catch(() => {});
+  }, [user]);
 
   const handleDailyCheckin = async () => {
     const res = await apiRequest<{ already_checked_in: boolean; xp_awarded: number }>("/rewards/daily-checkin", {
@@ -33,6 +50,28 @@ export function DashboardPage() {
         : `Claimed +${res.xp_awarded} daily check-in XP!`
     );
     await refreshUser();
+    void apiRequest<RewardsSummary>("/rewards/summary").then(setRewards).catch(() => {});
+  };
+
+  const handleGenerateReferral = async () => {
+    const res = await apiRequest<{ referral_code: string }>("/rewards/referral-code");
+    setRewards((prev) => (prev ? { ...prev, active_referral_code: res.referral_code } : prev));
+    setCheckinMsg(`Your referral code: ${res.referral_code}`);
+  };
+
+  const handleRedeemReferral = async () => {
+    if (!referralInput.trim()) return;
+    try {
+      const res = await apiRequest<{ bonus_xp: number }>("/rewards/redeem-referral", {
+        method: "POST",
+        body: JSON.stringify({ referral_code: referralInput.trim() }),
+      });
+      setCheckinMsg(`Referral redeemed! +${res.bonus_xp} XP awarded.`);
+      setReferralInput("");
+      await refreshUser();
+    } catch (err) {
+      setCheckinMsg(err instanceof Error ? err.message : "Could not redeem referral code.");
+    }
   };
 
   return (
@@ -65,6 +104,39 @@ export function DashboardPage() {
           )}
         </div>
         {checkinMsg && <div className="mt-3 text-sm text-amber-300 font-medium">{checkinMsg}</div>}
+        {user && rewards && (
+          <div className="mt-5 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-300">
+            <div className="flex flex-wrap items-center gap-4">
+              <span>Check-ins: <strong>{rewards.total_checkins}</strong></span>
+              <span>Next Bonus: <strong>+{rewards.next_checkin_xp} XP</strong></span>
+              <span>Referrals Redeemed: <strong>{rewards.redeemed_referrals}</strong></span>
+              {rewards.active_referral_code ? (
+                <span>Code: <code className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">{rewards.active_referral_code}</code></span>
+              ) : (
+                <button
+                  onClick={() => void handleGenerateReferral()}
+                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold"
+                >
+                  Get Referral Code
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                value={referralInput}
+                onChange={(e) => setReferralInput(e.target.value)}
+                placeholder="Enter referral code"
+                className="px-2.5 py-1 rounded bg-slate-950 border border-slate-700 text-slate-200"
+              />
+              <button
+                onClick={() => void handleRedeemReferral()}
+                className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+              >
+                Redeem
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

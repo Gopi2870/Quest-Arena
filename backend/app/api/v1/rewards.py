@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -95,3 +95,47 @@ def redeem_referral(
     )
     db.commit()
     return {"status": "redeemed", "bonus_xp": invite.bonus_xp}
+
+
+@router.get("/summary")
+def rewards_summary(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    checked_in_today = (
+        db.scalar(
+            select(DailyCheckIn).where(
+                DailyCheckIn.user_id == current_user.id,
+                DailyCheckIn.checkin_date == today,
+            )
+        )
+        is not None
+    )
+    total_checkins = (
+        db.scalar(
+            select(func.count(DailyCheckIn.id)).where(DailyCheckIn.user_id == current_user.id)
+        )
+        or 0
+    )
+    redeemed_referrals = (
+        db.scalar(
+            select(func.count(ReferralInvite.id)).where(
+                ReferralInvite.referrer_id == current_user.id,
+                ReferralInvite.redeemed_by_user_id.is_not(None),
+            )
+        )
+        or 0
+    )
+    active_invite = db.scalar(
+        select(ReferralInvite).where(
+            ReferralInvite.referrer_id == current_user.id,
+            ReferralInvite.redeemed_by_user_id.is_(None),
+        )
+    )
+    return {
+        "checked_in_today": checked_in_today,
+        "checkin_date": today,
+        "streak_days": current_user.streak_days,
+        "total_checkins": total_checkins,
+        "redeemed_referrals": redeemed_referrals,
+        "active_referral_code": active_invite.referral_code if active_invite else None,
+        "next_checkin_xp": min(100, 25 + current_user.streak_days * 5),
+    }
