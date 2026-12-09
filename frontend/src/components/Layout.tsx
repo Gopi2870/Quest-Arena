@@ -10,6 +10,8 @@ import {
   LogOut,
   LayoutDashboard,
   Radio,
+  Bell,
+  Settings,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -23,6 +25,8 @@ const navItems = [
   { to: "/organizations", label: "Guilds", icon: Building2 },
   { to: "/billing", label: "Arena Pass", icon: CreditCard },
   { to: "/ai", label: "Coach", icon: Sparkles },
+  { to: "/notifications", label: "Alerts", icon: Bell },
+  { to: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function Layout() {
