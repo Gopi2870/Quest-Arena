@@ -37,6 +37,7 @@ from app.models.tournament import (
     TournamentStatus,
 )
 from app.models.user import User, UserRole
+from app.models.webhook import WebhookDelivery, WebhookEndpoint
 
 __all__ = [
     "User",
@@ -86,4 +87,6 @@ __all__ = [
     "TeamMessage",
     "Certificate",
     "FeatureFlag",
+    "WebhookEndpoint",
+    "WebhookDelivery",
 ]
