@@ -7,6 +7,7 @@ from app.api.v1 import (
     analytics,
     assessments,
     auth,
+    auth_identity,
     billing,
     challenge_ext,
     challenges,
@@ -32,6 +33,7 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(auth_identity.router)
 api_router.include_router(users.router)
 api_router.include_router(admin.router)
 api_router.include_router(portfolio.router)
