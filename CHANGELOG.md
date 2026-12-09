@@ -2,7 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 8 Gamification & Rewards
+## [Unreleased] - Phase 9 Tournament Engine
+- Added `/api/v1/tournaments/{id}/league-table`, `/analytics`, and `/distribute-prizes` (idempotent XP payout) in `backend/app/api/v1/tournaments_v9.py`.
+- Upgraded `frontend/src/pages/TournamentsPage.tsx` with tournament completion analytics and League Standings table.
+- Added `backend/tests/test_tournaments_v9.py` (47 backend tests passing).
+
+## [v2.9.0] - Phase 8 Gamification & Rewards
 - Added `RewardCatalogItem`, `RewardRedemption`, and `RewardRule` models in `backend/app/models/rewards_v2.py` and migration `0026_gamification_rewards_v2`.
 - Added `/api/v1/gamification/rewards/catalog`, `/rewards/{id}/redeem` (idempotent XP spend), `/rewards/history`, and `/rules` endpoints in `backend/app/api/v1/gamification_v8.py`.
 - Integrated XP Reward Store into `frontend/src/pages/LeaderboardPage.tsx`.
