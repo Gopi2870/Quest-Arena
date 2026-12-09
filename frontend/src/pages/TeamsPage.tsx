@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Users, Plus, KeyRound, MessageSquare, Send } from "lucide-react";
+import { Users, Plus, KeyRound, MessageSquare, Send, Trophy } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -28,10 +28,29 @@ interface TeamMessage {
   created_at: string;
 }
 
+interface TeamLeaderboardRow {
+  rank: number;
+  team_id: number;
+  team_name: string;
+  member_count: number;
+  total_xp: number;
+}
+
+interface JoinRequestItem {
+  id: number;
+  user_id: number;
+  username: string;
+  xp: number;
+  message: string;
+  status: string;
+}
+
 export function TeamsPage() {
   const { user } = useAuth();
   const [teams, setTeams] = useState<Team[]>([]);
   const [myTeams, setMyTeams] = useState<Team[]>([]);
+  const [leaderboard, setLeaderboard] = useState<TeamLeaderboardRow[]>([]);
+  const [joinRequests, setJoinRequests] = useState<JoinRequestItem[]>([]);
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [messages, setMessages] = useState<TeamMessage[]>([]);
@@ -41,8 +60,12 @@ export function TeamsPage() {
   const [message, setMessage] = useState("");
 
   const load = async () => {
-    const all = await apiRequest<Team[]>("/teams");
+    const [all, lb] = await Promise.all([
+      apiRequest<Team[]>("/teams"),
+      apiRequest<TeamLeaderboardRow[]>("/teams/leaderboard").catch(() => []),
+    ]);
     setTeams(all);
+    setLeaderboard(lb);
     if (user) {
       const mine = await apiRequest<Team[]>("/teams/my");
       setMyTeams(mine);
@@ -64,7 +87,31 @@ export function TeamsPage() {
       } catch {
         setMessages([]);
       }
+      if (t.captain_id === user.id) {
+        const reqs = await apiRequest<JoinRequestItem[]>(`/teams/${t.id}/join-requests`).catch(() => []);
+        setJoinRequests(reqs);
+      } else {
+        setJoinRequests([]);
+      }
     }
+  };
+
+  const handleRequestJoin = async (teamId: number) => {
+    await apiRequest(`/teams/${teamId}/join-requests`, {
+      method: "POST",
+      body: JSON.stringify({ message: "Would love to collaborate in tournaments!" }),
+    });
+    setMessage("Join request sent to squad captain!");
+  };
+
+  const handleReviewJoin = async (reqId: number, approve: boolean) => {
+    if (!selectedTeam) return;
+    await apiRequest(`/teams/${selectedTeam.id}/join-requests/${reqId}/review`, {
+      method: "POST",
+      body: JSON.stringify({ approve }),
+    });
+    await openTeam(selectedTeam);
+    await load();
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -219,13 +266,55 @@ export function TeamsPage() {
         <h2 className="font-semibold text-lg mb-3">All Teams ({teams.length})</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {teams.map((t) => (
-            <div key={t.id} className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-              <div className="font-semibold">{t.name}</div>
-              <div className="text-xs text-slate-500 mt-1">Team #{t.id}</div>
+            <div key={t.id} className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="font-semibold">{t.name}</div>
+                <div className="text-xs text-slate-500 mt-1">Team #{t.id}</div>
+              </div>
+              {user && !myTeams.some((m) => m.id === t.id) && (
+                <Button size="sm" variant="secondary" onClick={() => void handleRequestJoin(t.id)}>
+                  Request Join
+                </Button>
+              )}
             </div>
           ))}
         </div>
       </div>
+
+      {joinRequests.filter((r) => r.status === "pending").length > 0 && selectedTeam && (
+        <Card title={`Pending Join Requests (${selectedTeam.name})`}>
+          <div className="space-y-2 text-xs">
+            {joinRequests
+              .filter((r) => r.status === "pending")
+              .map((r) => (
+                <div key={r.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                  <span>
+                    <strong>{r.username}</strong> ({r.xp} XP) — {r.message || "No message"}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => void handleReviewJoin(r.id, true)}>Approve</Button>
+                    <Button size="sm" variant="secondary" onClick={() => void handleReviewJoin(r.id, false)}>Reject</Button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </Card>
+      )}
+
+      {leaderboard.length > 0 && (
+        <Card title="Squad Leaderboard" actions={<Trophy className="w-4 h-4 text-amber-400" />}>
+          <div className="space-y-2 text-xs">
+            {leaderboard.map((row) => (
+              <div key={row.team_id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span>
+                  #{row.rank} <strong>{row.team_name}</strong> ({row.member_count} members)
+                </span>
+                <Badge tone="indigo">{row.total_xp} XP</Badge>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
