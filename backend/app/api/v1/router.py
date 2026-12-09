@@ -5,7 +5,9 @@ from app.api.v1 import (
     assessments,
     auth,
     billing,
+    challenge_ext,
     challenges,
+    evaluator,
     gamification,
     notifications,
     organizations,
@@ -19,6 +21,8 @@ api_router.include_router(auth.router)
 api_router.include_router(users.router)
 api_router.include_router(notifications.router)
 api_router.include_router(challenges.router)
+api_router.include_router(challenge_ext.router)
+api_router.include_router(evaluator.router)
 api_router.include_router(assessments.router)
 api_router.include_router(gamification.router)
 api_router.include_router(tournaments.router)
