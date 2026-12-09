@@ -22,6 +22,7 @@ import {
   Crown,
   BookMarked,
   Handshake,
+  Code2,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -38,6 +39,7 @@ const navItems = [
   { to: "/teams", label: "Squads", icon: Users },
   { to: "/study-rooms", label: "Study Rooms", icon: BookMarked },
   { to: "/mentorship", label: "Mentorship", icon: Handshake },
+  { to: "/playground", label: "Playground", icon: Code2 },
   { to: "/organizations", label: "Guilds", icon: Building2 },
   { to: "/billing", label: "Arena Pass", icon: CreditCard },
   { to: "/ai", label: "Coach", icon: Sparkles },

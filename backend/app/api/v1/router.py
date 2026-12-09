@@ -21,6 +21,7 @@ from app.api.v1 import (
     question_bank,
     realtime,
     seasons,
+    snippets,
     solutions,
     study_rooms,
     tournaments,
@@ -41,6 +42,7 @@ api_router.include_router(seasons.router)
 api_router.include_router(solutions.router)
 api_router.include_router(study_rooms.router)
 api_router.include_router(mentorship.router)
+api_router.include_router(snippets.router)
 api_router.include_router(notifications.router)
 api_router.include_router(challenges.router)
 api_router.include_router(challenge_ext.router)
