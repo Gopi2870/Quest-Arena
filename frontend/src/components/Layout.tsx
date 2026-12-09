@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   BarChart3,
   Webhook,
+  BookOpen,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -25,6 +26,7 @@ const navItems = [
   { to: "/", label: "Command Deck", icon: LayoutDashboard },
   { to: "/arena", label: "Live Arena", icon: Radio, live: true },
   { to: "/challenges", label: "Quests", icon: Swords },
+  { to: "/question-bank", label: "Question Bank", icon: BookOpen },
   { to: "/organizer", label: "Organizer", icon: FolderKanban },
   { to: "/evaluator", label: "Evaluator", icon: ClipboardCheck },
   { to: "/leaderboard", label: "Hall of Fame", icon: Trophy },
