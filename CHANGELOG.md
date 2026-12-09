@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 5 Quiz & Aptitude Intelligence
+## [Unreleased] - Phase 6 Design Assessment Engine
+- Added `DesignSubmissionAsset`, `DesignEvaluatorAssignment`, and `DesignRevisionRequest` models in `backend/app/models/design_v2.py` and migration `0025_design_engine_v2`.
+- Added `/api/v1/designs/submissions/{id}/assets`, `/assign`, `/assignments/my`, `/revision-request`, and `/reviews` endpoints in `backend/app/api/v1/design_engine.py` with MIME allowlist (`PNG/JPEG/WEBP/SVG/PDF`) and 15 MB size limits.
+- Upgraded `frontend/src/pages/EvaluatorWorkspacePage.tsx` with asset version viewer, revision request form, and assigned reviews list.
+- Added `backend/tests/test_design_engine_v6.py` (44 backend tests passing).
+
+## [v2.6.0] - Phase 5 Quiz & Aptitude Intelligence
 - Added `AptitudePracticeSession` model and migration `0024_aptitude_sessions`.
 - Added `backend/app/services/aptitude_engine.py` with 5 reasoning domains (`numerical`, `logical`, `verbal`, `analytical`, `data_interpretation`), randomized question sampling, and adaptive difficulty progression.
 - Added `/api/v1/aptitude/domains`, `/practice/start`, `/practice/{id}/submit`, and `/analytics/my` in `backend/app/api/v1/aptitude.py`.
