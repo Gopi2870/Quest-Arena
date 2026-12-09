@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CreditCard, Check } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -26,16 +26,31 @@ interface Invoice {
   created_at: string;
 }
 
+interface PaidEventItem {
+  id: number;
+  title: string;
+  ticket_price_cents: number;
+  capacity: number;
+  tickets_sold: number;
+}
+
 export function BillingPage() {
   const { user } = useAuth();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sub, setSub] = useState<Subscription | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [paidEvents, setPaidEvents] = useState<PaidEventItem[]>([]);
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventPriceCents, setEventPriceCents] = useState(1500);
   const [message, setMessage] = useState("");
 
   const load = async () => {
-    const p = await apiRequest<Plan[]>("/billing/plans");
+    const [p, evs] = await Promise.all([
+      apiRequest<Plan[]>("/billing/plans"),
+      apiRequest<PaidEventItem[]>("/billing/paid-events").catch(() => []),
+    ]);
     setPlans(p);
+    setPaidEvents(evs);
     if (user) {
       const [s, inv] = await Promise.all([
         apiRequest<Subscription>("/billing/subscription"),
@@ -49,6 +64,31 @@ export function BillingPage() {
   useEffect(() => {
     void load().catch(() => {});
   }, [user]);
+
+  const handleCreatePaidEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!eventTitle.trim()) return;
+    try {
+      await apiRequest("/billing/paid-events", {
+        method: "POST",
+        body: JSON.stringify({ title: eventTitle.trim(), ticket_price_cents: Number(eventPriceCents), capacity: 100 }),
+      });
+      setEventTitle("");
+      setMessage("Paid event published!");
+      await load();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Upgrade to Pro to host paid events.");
+    }
+  };
+
+  const handleBuyTicket = async (eventId: number) => {
+    const res = await apiRequest<{ ticket_id: number }>(`/billing/paid-events/${eventId}/purchase`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    setMessage(`Ticket #${res.ticket_id} confirmed!`);
+    await load();
+  };
 
   const handleCheckout = async (tier: string) => {
     await apiRequest<Subscription>("/billing/checkout", {
@@ -143,6 +183,51 @@ export function BillingPage() {
           </div>
         </div>
       )}
+
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <h2 className="font-semibold text-lg">Hosted Paid Events & Tickets</h2>
+        {user && (
+          <form onSubmit={handleCreatePaidEvent} className="flex flex-wrap gap-2 text-sm">
+            <input
+              type="text"
+              placeholder="Event title (Pro/Enterprise)..."
+              value={eventTitle}
+              onChange={(e) => setEventTitle(e.target.value)}
+              className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+            />
+            <input
+              type="number"
+              min={100}
+              value={eventPriceCents}
+              onChange={(e) => setEventPriceCents(Number(e.target.value))}
+              className="w-32 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700"
+            />
+            <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium">
+              Host Paid Event
+            </button>
+          </form>
+        )}
+        <div className="space-y-2 text-sm">
+          {paidEvents.map((ev) => (
+            <div key={ev.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div>
+                <div className="font-semibold">{ev.title}</div>
+                <div className="text-xs text-slate-400">
+                  ${(ev.ticket_price_cents / 100).toFixed(2)} • {ev.tickets_sold}/{ev.capacity} sold
+                </div>
+              </div>
+              {user && (
+                <button
+                  onClick={() => void handleBuyTicket(ev.id)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold"
+                >
+                  Buy Ticket
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

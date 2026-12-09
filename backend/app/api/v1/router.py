@@ -12,6 +12,7 @@ from app.api.v1 import (
     auth,
     auth_identity,
     billing,
+    billing_v14,
     challenge_ext,
     challenge_v3,
     challenges,
@@ -81,4 +82,5 @@ api_router.include_router(organizations.router)
 api_router.include_router(org_ext.router)
 api_router.include_router(org_v11.router)
 api_router.include_router(billing.router)
+api_router.include_router(billing_v14.router)
 api_router.include_router(realtime.router)
