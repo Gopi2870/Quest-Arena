@@ -1,0 +1,116 @@
+import re
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import get_current_user, require_roles
+from app.models.season import Season, SeasonStanding, compute_rank_tier
+from app.models.user import User, UserRole
+
+router = APIRouter(prefix="/seasons", tags=["Competitive Seasons"])
+
+
+class SeasonCreate(BaseModel):
+    name: str = Field(min_length=3, max_length=120)
+    xp_multiplier: float = Field(default=1.5, ge=1.0, le=5.0)
+
+
+class SeasonOut(BaseModel):
+    id: int
+    name: str
+    slug: str
+    xp_multiplier: float
+    is_active: bool
+    starts_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class SeasonXPRecord(BaseModel):
+    xp_earned: int = Field(ge=1, le=5000)
+    won: bool = True
+
+
+@router.get("", response_model=list[SeasonOut])
+def list_seasons(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Season).order_by(Season.starts_at.desc())).all())
+
+
+@router.post("", response_model=SeasonOut, status_code=status.HTTP_201_CREATED)
+def create_season(
+    payload: SeasonCreate,
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    slug = re.sub(r"[^a-z0-9]+", "-", payload.name.lower()).strip("-")
+    if db.scalar(select(Season).where(Season.slug == slug)):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Season already exists")
+    season = Season(name=payload.name, slug=slug, xp_multiplier=payload.xp_multiplier)
+    db.add(season)
+    db.commit()
+    db.refresh(season)
+    return season
+
+
+@router.post("/{season_id}/record-xp")
+def record_season_xp(
+    season_id: int,
+    payload: SeasonXPRecord,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    season = db.get(Season, season_id)
+    if not season or not season.is_active:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active season not found")
+    standing = db.scalar(
+        select(SeasonStanding).where(
+            SeasonStanding.season_id == season_id,
+            SeasonStanding.user_id == current_user.id,
+        )
+    )
+    if not standing:
+        standing = SeasonStanding(season_id=season_id, user_id=current_user.id, season_xp=0, wins=0)
+
+    gained = int(round(payload.xp_earned * season.xp_multiplier))
+    standing.season_xp += gained
+    if payload.won:
+        standing.wins += 1
+    standing.rank_tier = compute_rank_tier(standing.season_xp)
+    db.add(standing)
+    db.commit()
+    db.refresh(standing)
+    return {
+        "season_id": season_id,
+        "user_id": current_user.id,
+        "season_xp": standing.season_xp,
+        "wins": standing.wins,
+        "rank_tier": standing.rank_tier,
+    }
+
+
+@router.get("/{season_id}/leaderboard")
+def get_season_leaderboard(season_id: int, db: Session = Depends(get_db)):
+    if not db.get(Season, season_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Season not found")
+    rows = db.execute(
+        select(SeasonStanding, User.username)
+        .join(User, User.id == SeasonStanding.user_id)
+        .where(SeasonStanding.season_id == season_id)
+        .order_by(SeasonStanding.season_xp.desc())
+        .limit(50)
+    ).all()
+    return [
+        {
+            "rank": idx,
+            "user_id": st.user_id,
+            "username": uname,
+            "season_xp": st.season_xp,
+            "wins": st.wins,
+            "rank_tier": st.rank_tier,
+        }
+        for idx, (st, uname) in enumerate(rows, start=1)
+    ]

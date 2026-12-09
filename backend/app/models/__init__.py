@@ -29,6 +29,8 @@ from app.models.organization import Organization, OrganizationMember, OrgMemberR
 from app.models.platform import FeatureFlag
 from app.models.promo import PromoCode
 from app.models.question_bank import QuestionBankItem
+from app.models.season import Season, SeasonStanding
+from app.models.solution import SharedSolution
 from app.models.team_ext import TeamMessage
 from app.models.tournament import (
     MatchStatus,
@@ -101,4 +103,7 @@ __all__ = [
     "MatchmakingTicket",
     "MatchmakingStatus",
     "QuestionBankItem",
+    "Season",
+    "SeasonStanding",
+    "SharedSolution",
 ]
