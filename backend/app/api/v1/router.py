@@ -6,6 +6,7 @@ from app.api.v1 import (
     ai_advanced,
     ai_v7,
     analytics,
+    analytics_v12,
     aptitude,
     assessments,
     auth,
@@ -47,6 +48,7 @@ api_router.include_router(users.router)
 api_router.include_router(admin.router)
 api_router.include_router(portfolio.router)
 api_router.include_router(analytics.router)
+api_router.include_router(analytics_v12.router)
 api_router.include_router(webhooks.router)
 api_router.include_router(matchmaking.router)
 api_router.include_router(question_bank.router)
