@@ -27,6 +27,7 @@ from app.api.v1 import (
     org_v11,
     organizations,
     portfolio,
+    portfolio_v13,
     question_bank,
     realtime,
     rewards,
@@ -47,6 +48,7 @@ api_router.include_router(auth_identity.router)
 api_router.include_router(users.router)
 api_router.include_router(admin.router)
 api_router.include_router(portfolio.router)
+api_router.include_router(portfolio_v13.router)
 api_router.include_router(analytics.router)
 api_router.include_router(analytics_v12.router)
 api_router.include_router(webhooks.router)

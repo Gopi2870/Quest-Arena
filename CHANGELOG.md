@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 12 Analytics & Leaderboards
+## [Unreleased] - Phase 13 Portfolio & Certificates
+- Added `PortfolioProfile` model and migration `0029_portfolio_settings`.
+- Added `/api/v1/portfolio/settings` (`GET`/`PUT`) and `/api/v1/portfolio/public/{username}` with privacy enforcement, GitHub profile integration, skills, and verified challenge/tournament history in `backend/app/api/v1/portfolio_v13.py`.
+- Upgraded `frontend/src/pages/PortfolioPage.tsx` with portfolio visibility/GitHub settings and certificate verification lookup.
+- Added `backend/tests/test_portfolio_v13.py` (51 backend tests passing).
+
+## [v2.13.0] - Phase 12 Analytics & Leaderboards
 - Added `/api/v1/analytics/leaderboards/period` (`weekly` / `monthly`), `/platform/trends`, `/user/speed-accuracy`, and `/export/report.json` in `backend/app/api/v1/analytics_v12.py`.
 - Upgraded `frontend/src/pages/AnalyticsPage.tsx` with Speed & Accuracy metrics and Weekly Top XP Earners.
 - Added `backend/tests/test_analytics_leaderboards_v12.py` (50 backend tests passing).

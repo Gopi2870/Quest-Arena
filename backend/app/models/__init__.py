@@ -47,6 +47,7 @@ from app.models.org_ext import CohortMember, OrganizationAnnouncement, Organizat
 from app.models.org_v11 import OrganizationDepartment, OrganizationInvitation
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
 from app.models.platform import FeatureFlag
+from app.models.portfolio_v13 import PortfolioProfile
 from app.models.promo import PromoCode
 from app.models.question_bank import QuestionBankItem
 from app.models.rewards import DailyCheckIn, ReferralInvite
@@ -130,6 +131,7 @@ __all__ = [
     "TeamJoinRequest",
     "Certificate",
     "FeatureFlag",
+    "PortfolioProfile",
     "WebhookEndpoint",
     "WebhookDelivery",
     "OrganizationCohort",
