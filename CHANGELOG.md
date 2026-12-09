@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 9 Tournament Engine
+## [Unreleased] - Phase 10 Team Collaboration
+- Added `TeamJoinRequest` model and migration `0027_team_join_requests`.
+- Added `/api/v1/teams/leaderboard`, `/teams/{id}/join-requests`, `/join-requests/{req_id}/review`, and `/teams/{id}/performance` in `backend/app/api/v1/teams_v10.py`.
+- Upgraded `frontend/src/pages/TeamsPage.tsx` with Squad Leaderboard and Captain Join Request approval queue.
+- Added `backend/tests/test_teams_collab_v10.py` (48 backend tests passing).
+
+## [v2.10.0] - Phase 9 Tournament Engine
 - Added `/api/v1/tournaments/{id}/league-table`, `/analytics`, and `/distribute-prizes` (idempotent XP payout) in `backend/app/api/v1/tournaments_v9.py`.
 - Upgraded `frontend/src/pages/TournamentsPage.tsx` with tournament completion analytics and League Standings table.
 - Added `backend/tests/test_tournaments_v9.py` (47 backend tests passing).
