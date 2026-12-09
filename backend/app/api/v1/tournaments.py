@@ -351,6 +351,8 @@ def report_match_result(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Match not found")
     if t.creator_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only tournament creator or admin can report")
+    if match.status == MatchStatus.COMPLETED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Match result already recorded")
     if payload.winner_team_id not in (match.team_a_id, match.team_b_id):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Winner must be one of the match teams")
 
