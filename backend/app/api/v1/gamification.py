@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
+from app.models.challenge import ChallengeCategory, Submission
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.user import User
 from app.services.gamification_service import ensure_default_badges
@@ -109,3 +110,58 @@ def list_badges(
         )
         for b in badges
     ]
+
+
+@router.get("/leaderboard/category/{category}")
+def get_category_leaderboard(
+    category: ChallengeCategory,
+    limit: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(
+            User.id,
+            User.username,
+            User.level,
+            func.count(Submission.id).label("passed_count"),
+            func.avg(Submission.score).label("avg_score"),
+        )
+        .join(Submission, Submission.user_id == User.id)
+        .where(Submission.category == category, Submission.passed.is_(True))
+        .group_by(User.id, User.username, User.level)
+        .order_by(func.count(Submission.id).desc(), func.avg(Submission.score).desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "rank": idx,
+            "user_id": r.id,
+            "username": r.username,
+            "level": r.level,
+            "passed_count": int(r.passed_count),
+            "average_score": round(float(r.avg_score or 0.0), 1),
+        }
+        for idx, r in enumerate(rows, start=1)
+    ]
+
+
+@router.get("/daily-quests")
+def get_daily_quests(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    passed_total = (
+        db.scalar(
+            select(func.count(Submission.id)).where(
+                Submission.user_id == current_user.id,
+                Submission.passed.is_(True),
+            )
+        )
+        or 0
+    )
+    multiplier = min(2.0, 1.0 + (current_user.streak_days * 0.1))
+    return {
+        "streak_days": current_user.streak_days,
+        "xp_multiplier": round(multiplier, 1),
+        "quests": [
+            {"id": "dq1", "title": "Win 1 Challenge", "progress": min(1, int(passed_total)), "target": 1, "reward_xp": 50},
+            {"id": "dq2", "title": "Reach 500 XP", "progress": min(500, current_user.xp), "target": 500, "reward_xp": 100},
+        ],
+    }
