@@ -25,6 +25,7 @@ import { PortfolioPage } from "./PortfolioPage";
 import { SettingsPage } from "./SettingsPage";
 import { StudyRoomsPage } from "./StudyRoomsPage";
 import { MentorshipPage } from "./MentorshipPage";
+import { PlaygroundPage } from "./PlaygroundPage";
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(
@@ -110,5 +111,8 @@ describe("QuestArena Pages", () => {
 
     renderWithProviders(<MentorshipPage />);
     expect(screen.getByText("Peer Mentorship")).toBeInTheDocument();
+
+    renderWithProviders(<PlaygroundPage />);
+    expect(screen.getByText("Code Playground")).toBeInTheDocument();
   });
 });
