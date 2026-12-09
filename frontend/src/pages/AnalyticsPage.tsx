@@ -19,15 +19,35 @@ interface MatrixRow {
   average_score: number;
 }
 
+interface SpeedAccuracy {
+  total_submissions: number;
+  aptitude_sessions_completed: number;
+  average_accuracy_percent: number;
+  average_coding_runtime_ms: number;
+}
+
+interface PeriodLeaderRow {
+  rank: number;
+  username: string;
+  level: number;
+  period_xp: number;
+}
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
 
 export function AnalyticsPage() {
   const [series, setSeries] = useState<TimelinePoint[]>([]);
   const [matrix, setMatrix] = useState<MatrixRow[]>([]);
+  const [speedAcc, setSpeedAcc] = useState<SpeedAccuracy | null>(null);
+  const [weeklyLeaders, setWeeklyLeaders] = useState<PeriodLeaderRow[]>([]);
 
   useEffect(() => {
     void apiRequest<{ series: TimelinePoint[] }>("/analytics/user/timeline").then((r) => setSeries(r.series)).catch(() => {});
     void apiRequest<{ categories: MatrixRow[] }>("/analytics/user/matrix").then((r) => setMatrix(r.categories)).catch(() => {});
+    void apiRequest<SpeedAccuracy>("/analytics/user/speed-accuracy").then(setSpeedAcc).catch(() => {});
+    void apiRequest<{ entries: PeriodLeaderRow[] }>("/analytics/leaderboards/period?period=weekly")
+      .then((r) => setWeeklyLeaders(r.entries))
+      .catch(() => {});
   }, []);
 
   const handleDownloadCsv = async () => {
@@ -91,6 +111,42 @@ export function AnalyticsPage() {
           </div>
         )}
       </Card>
+
+      {speedAcc && (
+        <Card title="Speed & Accuracy Metrics">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Submissions</div>
+              <div className="text-xl font-bold">{speedAcc.total_submissions}</div>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Aptitude Sprints</div>
+              <div className="text-xl font-bold">{speedAcc.aptitude_sessions_completed}</div>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Aptitude Accuracy</div>
+              <div className="text-xl font-bold text-emerald-400">{speedAcc.average_accuracy_percent}%</div>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Avg Sandbox Runtime</div>
+              <div className="text-xl font-bold text-indigo-300">{speedAcc.average_coding_runtime_ms}ms</div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {weeklyLeaders.length > 0 && (
+        <Card title="Weekly Top XP Earners">
+          <div className="space-y-2 text-xs">
+            {weeklyLeaders.slice(0, 10).map((row) => (
+              <div key={row.username} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span>#{row.rank} <strong>{row.username}</strong> (LVL {row.level})</span>
+                <span className="font-bold text-amber-400">+{row.period_xp} XP</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
