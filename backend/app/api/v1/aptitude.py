@@ -1,0 +1,170 @@
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import desc, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.aptitude import AptitudePracticeSession
+from app.models.question_bank import QuestionBankItem
+from app.models.user import User
+from app.services.aptitude_engine import (
+    APTITUDE_DOMAINS,
+    build_aptitude_questions,
+    recommend_next_difficulty,
+)
+from app.services.gamification_service import award_xp
+from app.services.quiz_engine import evaluate_quiz_submission
+
+router = APIRouter(prefix="/aptitude", tags=["Aptitude Intelligence"])
+
+
+class StartPracticeRequest(BaseModel):
+    domain: str = Field(default="numerical")
+    difficulty: str = Field(default="medium")
+    question_count: int = Field(default=3, ge=1, le=20)
+
+
+class SubmitPracticeRequest(BaseModel):
+    answers: dict[str, str] = Field(default_factory=dict)
+    duration_seconds: int = Field(default=30, ge=1, le=7200)
+
+
+@router.get("/domains")
+def list_aptitude_domains():
+    return [{"id": k, **v} for k, v in APTITUDE_DOMAINS.items()]
+
+
+@router.post("/practice/start", status_code=status.HTTP_201_CREATED)
+def start_aptitude_practice(
+    payload: StartPracticeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.domain not in APTITUDE_DOMAINS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported aptitude domain")
+
+    db_items = list(
+        db.scalars(
+            select(QuestionBankItem).where(
+                QuestionBankItem.category == "aptitude",
+                QuestionBankItem.topic.ilike(f"%{payload.domain}%"),
+            )
+        ).all()
+    )
+    questions = build_aptitude_questions(payload.domain, payload.question_count, db_items=db_items)
+
+    session = AptitudePracticeSession(
+        user_id=current_user.id,
+        domain=payload.domain,
+        difficulty=payload.difficulty,
+        questions_snapshot=questions,
+        status="in_progress",
+    )
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+
+    # Strip correct_answer & explanation from active session response
+    public_questions = [
+        {"id": q["id"], "prompt": q["prompt"], "options": q["options"]}
+        for q in session.questions_snapshot
+    ]
+    return {
+        "session_id": session.id,
+        "domain": session.domain,
+        "difficulty": session.difficulty,
+        "questions": public_questions,
+    }
+
+
+@router.post("/practice/{session_id}/submit")
+def submit_aptitude_practice(
+    session_id: int,
+    payload: SubmitPracticeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    session = db.get(AptitudePracticeSession, session_id)
+    if not session or session.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Practice session not found")
+    if session.status == "completed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Practice session already submitted")
+
+    config = {"questions": session.questions_snapshot, "passing_score": 60.0}
+    score, passed, details = evaluate_quiz_submission(config, {"answers": payload.answers})
+
+    total_q = max(1, len(session.questions_snapshot))
+    accuracy = round((details.get("correct_count", 0) / total_q) * 100.0, 2)
+    avg_sec = round(payload.duration_seconds / total_q, 2)
+    next_diff = recommend_next_difficulty(session.difficulty, accuracy)
+
+    session.answers_submitted = payload.answers
+    session.score = score
+    session.accuracy_percent = accuracy
+    session.duration_seconds = payload.duration_seconds
+    session.status = "completed"
+    session.completed_at = datetime.now(UTC)
+    db.add(session)
+
+    xp_earned = max(10, int(round(score * 0.5)))
+    award_xp(
+        db,
+        user_id=current_user.id,
+        amount=xp_earned,
+        reason=f"Aptitude practice ({session.domain})",
+        reference_key=f"aptitude:{session.id}",
+    )
+    db.commit()
+
+    return {
+        "session_id": session.id,
+        "domain": session.domain,
+        "score": score,
+        "passed": passed,
+        "accuracy_percent": accuracy,
+        "avg_seconds_per_question": avg_sec,
+        "recommended_next_difficulty": next_diff,
+        "xp_earned": xp_earned,
+        "breakdown": details.get("breakdown", []),
+    }
+
+
+@router.get("/analytics/my")
+def get_my_aptitude_analytics(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sessions = list(
+        db.scalars(
+            select(AptitudePracticeSession)
+            .where(
+                AptitudePracticeSession.user_id == current_user.id,
+                AptitudePracticeSession.status == "completed",
+            )
+            .order_by(desc(AptitudePracticeSession.completed_at))
+        ).all()
+    )
+    by_domain: dict[str, list[AptitudePracticeSession]] = {}
+    for s in sessions:
+        by_domain.setdefault(s.domain, []).append(s)
+
+    domain_stats = []
+    for dom, rows in by_domain.items():
+        avg_acc = round(sum(r.accuracy_percent for r in rows) / len(rows), 2)
+        avg_dur = round(sum(r.duration_seconds for r in rows) / len(rows), 2)
+        domain_stats.append(
+            {
+                "domain": dom,
+                "sessions_completed": len(rows),
+                "average_accuracy_percent": avg_acc,
+                "average_duration_seconds": avg_dur,
+                "recommended_next_difficulty": recommend_next_difficulty(rows[0].difficulty, avg_acc),
+            }
+        )
+    return {
+        "total_completed_sessions": len(sessions),
+        "domains": domain_stats,
+    }

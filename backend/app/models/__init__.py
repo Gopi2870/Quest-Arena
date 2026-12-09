@@ -1,5 +1,6 @@
 from app.models.ai_ext import AIFeedbackRating, AIMentorMessage, LearningPath, PromptTemplate
 from app.models.ai_log import AIInteractionLog
+from app.models.aptitude import AptitudePracticeSession
 from app.models.audit import AuditLog
 from app.models.auth_ext import (
     EmailVerificationToken,
@@ -85,6 +86,7 @@ __all__ = [
     "TournamentStatus",
     "MatchStatus",
     "AIInteractionLog",
+    "AptitudePracticeSession",
     "Organization",
     "OrganizationMember",
     "OrgMemberRole",

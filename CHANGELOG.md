@@ -2,7 +2,14 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 4 Coding Execution Engine
+## [Unreleased] - Phase 5 Quiz & Aptitude Intelligence
+- Added `AptitudePracticeSession` model and migration `0024_aptitude_sessions`.
+- Added `backend/app/services/aptitude_engine.py` with 5 reasoning domains (`numerical`, `logical`, `verbal`, `analytical`, `data_interpretation`), randomized question sampling, and adaptive difficulty progression.
+- Added `/api/v1/aptitude/domains`, `/practice/start`, `/practice/{id}/submit`, and `/analytics/my` in `backend/app/api/v1/aptitude.py`.
+- Integrated interactive Adaptive Aptitude Practice sprint into `frontend/src/pages/QuestionBankPage.tsx`.
+- Added `backend/tests/test_aptitude_intelligence_v5.py` (43 backend tests passing).
+
+## [v2.5.0] - Phase 4 Coding Execution Engine
 - Added `LANGUAGE_REGISTRY` and hidden test-case redaction (`[hidden]`) in `backend/app/services/coding_sandbox.py`.
 - Added `/api/v1/coding/languages`, `/providers/health`, `/jobs/my`, and `/jobs/{job_id}/retry` in `backend/app/api/v1/coding_engine.py`.
 - Upgraded `frontend/src/pages/PlaygroundPage.tsx` with language selector, provider health badge, and execution job retry UI.

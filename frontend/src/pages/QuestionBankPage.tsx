@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Brain, Plus } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
@@ -17,9 +17,35 @@ interface QBItem {
   usage_count: number;
 }
 
+interface AptitudeDomain {
+  id: string;
+  name: string;
+  description: string;
+}
+
+interface PracticeQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+}
+
+interface PracticeResult {
+  score: number;
+  accuracy_percent: number;
+  avg_seconds_per_question: number;
+  recommended_next_difficulty: string;
+  xp_earned: number;
+}
+
 export function QuestionBankPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [items, setItems] = useState<QBItem[]>([]);
+  const [domains, setDomains] = useState<AptitudeDomain[]>([]);
+  const [selectedDomain, setSelectedDomain] = useState("numerical");
+  const [sessionId, setSessionId] = useState<number | null>(null);
+  const [practiceQuestions, setPracticeQuestions] = useState<PracticeQuestion[]>([]);
+  const [practiceAnswers, setPracticeAnswers] = useState<Record<string, string>>({});
+  const [practiceResult, setPracticeResult] = useState<PracticeResult | null>(null);
   const [topic, setTopic] = useState("");
   const [prompt, setPrompt] = useState("");
   const [optionsText, setOptionsText] = useState("Option A, Option B, Option C, Option D");
@@ -27,13 +53,41 @@ export function QuestionBankPage() {
   const [notice, setNotice] = useState("");
 
   const load = async () => {
-    const data = await apiRequest<QBItem[]>("/question-bank");
+    const [data, doms] = await Promise.all([
+      apiRequest<QBItem[]>("/question-bank"),
+      apiRequest<AptitudeDomain[]>("/aptitude/domains"),
+    ]);
     setItems(data);
+    setDomains(doms);
   };
 
   useEffect(() => {
     void load().catch(() => {});
   }, []);
+
+  const handleStartPractice = async () => {
+    setPracticeResult(null);
+    const res = await apiRequest<{ session_id: number; questions: PracticeQuestion[] }>("/aptitude/practice/start", {
+      method: "POST",
+      body: JSON.stringify({ domain: selectedDomain, difficulty: "medium", question_count: 3 }),
+    });
+    setSessionId(res.session_id);
+    setPracticeQuestions(res.questions);
+    setPracticeAnswers({});
+  };
+
+  const handleSubmitPractice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sessionId) return;
+    const res = await apiRequest<PracticeResult>(`/aptitude/practice/${sessionId}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers: practiceAnswers, duration_seconds: 45 }),
+    });
+    setPracticeResult(res);
+    setSessionId(null);
+    setPracticeQuestions([]);
+    await refreshUser();
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +119,69 @@ export function QuestionBankPage() {
       </div>
 
       {notice && <Alert tone="success">{notice}</Alert>}
+
+      {user && (
+        <Card title="Adaptive Aptitude Practice" subtitle="Train numerical, logical, verbal, analytical, and data interpretation reasoning.">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                value={selectedDomain}
+                onChange={(e) => setSelectedDomain(e.target.value)}
+                className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+              >
+                {domains.length > 0 ? (
+                  domains.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="numerical">Numerical Reasoning</option>
+                )}
+              </select>
+              <Button size="sm" onClick={() => void handleStartPractice()}>
+                <Brain className="w-4 h-4" /> Start Practice Sprint
+              </Button>
+            </div>
+
+            {practiceQuestions.length > 0 && (
+              <form onSubmit={handleSubmitPractice} className="space-y-3">
+                {practiceQuestions.map((q, idx) => (
+                  <div key={q.id} className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2 text-sm">
+                    <div className="font-medium">
+                      {idx + 1}. {q.prompt}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {q.options.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setPracticeAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                          className={`px-3 py-1 rounded border text-xs ${
+                            practiceAnswers[q.id] === opt
+                              ? "bg-indigo-600 border-indigo-400 text-white"
+                              : "bg-slate-900 border-slate-700 text-slate-300"
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <Button type="submit" size="sm">Submit Aptitude Sprint</Button>
+              </form>
+            )}
+
+            {practiceResult && (
+              <Alert tone="success">
+                Score: {practiceResult.score}% • Accuracy: {practiceResult.accuracy_percent}% • +{practiceResult.xp_earned} XP • Next Difficulty:{" "}
+                <strong>{practiceResult.recommended_next_difficulty}</strong>
+              </Alert>
+            )}
+          </div>
+        </Card>
+      )}
 
       {user && (
         <Card title="Contribute Question">
