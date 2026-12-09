@@ -1,3 +1,4 @@
+from app.models.ai_ext import AIFeedbackRating, AIMentorMessage, LearningPath, PromptTemplate
 from app.models.ai_log import AIInteractionLog
 from app.models.audit import AuditLog
 from app.models.auth_ext import UserAPIKey, UserSession
@@ -75,4 +76,8 @@ __all__ = [
     "ChallengeComment",
     "SubmissionExecutionJob",
     "ExecutionJobStatus",
+    "PromptTemplate",
+    "AIMentorMessage",
+    "LearningPath",
+    "AIFeedbackRating",
 ]

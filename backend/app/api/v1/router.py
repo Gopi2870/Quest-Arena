@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     ai,
+    ai_advanced,
     assessments,
     auth,
     billing,
@@ -27,6 +28,7 @@ api_router.include_router(assessments.router)
 api_router.include_router(gamification.router)
 api_router.include_router(tournaments.router)
 api_router.include_router(ai.router)
+api_router.include_router(ai_advanced.router)
 api_router.include_router(organizations.router)
 api_router.include_router(billing.router)
 api_router.include_router(realtime.router)

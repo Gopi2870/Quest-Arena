@@ -1,181 +1,219 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, Lightbulb, Wand2 } from "lucide-react";
+import { Brain, Lightbulb, MessageSquare, Route, Sparkles, Wand2 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
 import { useAuth } from "../context/AuthContext";
 
-interface Recommendation {
-  challenge_id: number;
-  title: string;
-  category: string;
-  difficulty: string;
-  xp_reward: number;
-  match_score: number;
-  reason: string;
+interface SkillGaps {
+  weakest_category: string;
+  strongest_category: string;
+  categories: Record<string, { attempts: number; pass_rate_percent: number; mastery_score: number }>;
+}
+
+interface MentorMessage {
+  id: number;
+  role: string;
+  content: string;
+}
+
+interface LearningPathItem {
+  id: number;
+  goal: string;
+  target_category: string;
+  steps: Array<{ step: number; title: string; difficulty: string }>;
 }
 
 export function AIStudioPage() {
   const { user } = useAuth();
-  const [recs, setRecs] = useState<Recommendation[]>([]);
-  const [category, setCategory] = useState("coding");
-  const [prompt, setPrompt] = useState("");
-  const [submissionText, setSubmissionText] = useState("");
-  const [feedback, setFeedback] = useState<{ feedback: string; suggestions: string[] } | null>(null);
-
-  const [topic, setTopic] = useState("Dynamic Programming");
-  const [count, setCount] = useState(3);
-  const [generatedQuiz, setGeneratedQuiz] = useState<Array<{ id: string; prompt: string; options: string[] }>>([]);
+  const [tab, setTab] = useState<"insights" | "mentor" | "paths" | "tools">("insights");
+  const [gaps, setGaps] = useState<SkillGaps | null>(null);
+  const [adaptive, setAdaptive] = useState<{ recommended_difficulty: string; rolling_pass_rate: number } | null>(null);
+  const [mentorMsgs, setMentorMsgs] = useState<MentorMessage[]>([]);
+  const [mentorInput, setMentorInput] = useState("");
+  const [paths, setPaths] = useState<LearningPathItem[]>([]);
+  const [goal, setGoal] = useState("Master Algorithms");
+  const [codeInput, setCodeInput] = useState("def solve(n):\n    return n * 2\n");
+  const [explanation, setExplanation] = useState("");
 
   useEffect(() => {
-    if (user) {
-      void apiRequest<{ recommendations: Recommendation[] }>("/ai/recommendations")
-        .then((res) => setRecs(res.recommendations))
-        .catch(() => {});
-    }
+    if (!user) return;
+    void apiRequest<SkillGaps>("/ai/skill-gaps").then(setGaps).catch(() => {});
+    void apiRequest<{ recommended_difficulty: string; rolling_pass_rate: number }>("/ai/adaptive-difficulty")
+      .then(setAdaptive)
+      .catch(() => {});
+    void apiRequest<MentorMessage[]>("/ai/mentor/history").then(setMentorMsgs).catch(() => {});
+    void apiRequest<LearningPathItem[]>("/ai/learning-paths").then(setPaths).catch(() => {});
   }, [user]);
 
-  const handleFeedback = async (e: React.FormEvent) => {
+  const sendMentor = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiRequest<{ feedback: string; suggestions: string[] }>("/ai/feedback", {
+    if (!mentorInput.trim()) return;
+    await apiRequest<MentorMessage>("/ai/mentor/chat", {
       method: "POST",
-      body: JSON.stringify({ category, challenge_prompt: prompt, submission_text: submissionText }),
+      body: JSON.stringify({ message: mentorInput }),
     });
-    setFeedback(res);
+    setMentorInput("");
+    const updated = await apiRequest<MentorMessage[]>("/ai/mentor/history");
+    setMentorMsgs(updated);
   };
 
-  const handleGenerateQuiz = async (e: React.FormEvent) => {
+  const createPath = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiRequest<{ questions: Array<{ id: string; prompt: string; options: string[] }> }>(
-      "/ai/generate-quiz",
-      {
-        method: "POST",
-        body: JSON.stringify({ topic, difficulty: "medium", count: Number(count) }),
-      }
-    );
-    setGeneratedQuiz(res.questions);
+    const lp = await apiRequest<LearningPathItem>("/ai/learning-paths", {
+      method: "POST",
+      body: JSON.stringify({ goal, target_category: gaps?.weakest_category || "coding" }),
+    });
+    setPaths((prev) => [lp, ...prev]);
   };
+
+  const explain = async () => {
+    const res = await apiRequest<{ summary: string }>("/ai/explain-code", {
+      method: "POST",
+      body: JSON.stringify({ code: codeInput, language: "python" }),
+    });
+    setExplanation(res.summary);
+  };
+
+  if (!user) {
+    return (
+      <Card>
+        Please <Link to="/login" className="text-indigo-400 underline">sign in</Link> to unlock AI Coach & ML Insights.
+      </Card>
+    );
+  }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Sparkles className="w-6 h-6 text-indigo-400" /> AI Intelligence Studio
+          <Sparkles className="w-6 h-6 text-indigo-400" /> AI Coach & ML Intelligence
         </h1>
-        <p className="text-slate-400 text-sm">Personalized challenge recommendations, AI coaching, and quiz generation.</p>
+        <p className="text-slate-400 text-sm">Skill-gap analytics, adaptive difficulty, learning paths, and AI mentor.</p>
       </div>
 
-      {!user ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-slate-300">
-          Please <Link to="/login" className="text-indigo-400 underline">sign in</Link> to unlock AI Studio.
-        </div>
-      ) : (
-        <>
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-            <h2 className="font-semibold text-lg flex items-center gap-2">
-              <Lightbulb className="w-5 h-5 text-amber-400" /> Recommended Challenges for You
-            </h2>
-            {recs.length === 0 ? (
-              <p className="text-sm text-slate-400">No new recommendations available right now.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {recs.map((r) => (
-                  <Link
-                    key={r.challenge_id}
-                    to={`/challenges/${r.challenge_id}`}
-                    className="p-4 rounded-xl bg-slate-950 border border-slate-800 hover:border-indigo-500/40"
-                  >
-                    <div className="flex justify-between text-xs text-indigo-300 mb-1">
-                      <span className="capitalize">{r.category} • {r.difficulty}</span>
-                      <span>{r.match_score}% match</span>
-                    </div>
-                    <div className="font-semibold">{r.title}</div>
-                    <div className="text-xs text-slate-400 mt-1">{r.reason}</div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["insights", "Skill Gaps & ML", Brain],
+            ["mentor", "AI Mentor Chat", MessageSquare],
+            ["paths", "Learning Paths", Route],
+            ["tools", "Code Explainer", Wand2],
+          ] as const
+        ).map(([id, label, Icon]) => (
+          <Button key={id} variant={tab === id ? "primary" : "secondary"} size="sm" onClick={() => setTab(id)}>
+            <Icon className="w-4 h-4" /> {label}
+          </Button>
+        ))}
+      </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <form onSubmit={handleFeedback} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-              <h2 className="font-semibold text-lg">AI Coach & Feedback</h2>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+      {tab === "insights" && gaps && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card>
+              <div className="text-xs text-slate-400">Strongest Arena</div>
+              <div className="text-xl font-bold capitalize text-emerald-400 mt-1">{gaps.strongest_category}</div>
+            </Card>
+            <Card>
+              <div className="text-xs text-slate-400">Focus Growth Area</div>
+              <div className="text-xl font-bold capitalize text-amber-400 mt-1">{gaps.weakest_category}</div>
+            </Card>
+            <Card>
+              <div className="text-xs text-slate-400">Adaptive Difficulty</div>
+              <div className="text-xl font-bold capitalize text-indigo-300 mt-1">
+                {adaptive?.recommended_difficulty || "medium"}
+              </div>
+            </Card>
+          </div>
+          <Card title="Category Mastery Breakdown">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {Object.entries(gaps.categories).map(([cat, st]) => (
+                <div key={cat} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex justify-between text-sm">
+                  <span className="capitalize font-semibold">{cat}</span>
+                  <span className="text-slate-400">
+                    {st.attempts} attempts • <span className="text-indigo-300 font-bold">{st.mastery_score}% mastery</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {tab === "mentor" && (
+        <Card title="AI Mentor" subtitle="Context-aware coaching grounded in your verified submissions.">
+          <div className="space-y-2 max-h-72 overflow-y-auto mb-4">
+            {mentorMsgs.map((m) => (
+              <div
+                key={m.id}
+                className={`p-3 rounded-xl text-sm ${
+                  m.role === "user" ? "bg-indigo-600/20 border border-indigo-500/30 ml-8" : "bg-slate-950 border border-slate-800 mr-8"
+                }`}
               >
-                <option value="coding">Coding</option>
-                <option value="design">Design</option>
-                <option value="quiz">Quiz / Aptitude</option>
-              </select>
+                <div className="text-[10px] uppercase text-slate-400 mb-1">{m.role}</div>
+                {m.content}
+              </div>
+            ))}
+          </div>
+          <form onSubmit={sendMentor} className="flex gap-2">
+            <input
+              type="text"
+              value={mentorInput}
+              onChange={(e) => setMentorInput(e.target.value)}
+              placeholder="Ask your AI mentor what to practice next..."
+              className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+            />
+            <Button type="submit">Send</Button>
+          </form>
+        </Card>
+      )}
+
+      {tab === "paths" && (
+        <div className="space-y-4">
+          <Card title="Generate Personalized Learning Path">
+            <form onSubmit={createPath} className="flex gap-2">
               <input
                 type="text"
-                required
-                placeholder="Challenge prompt or problem summary"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
               />
-              <textarea
-                rows={4}
-                required
-                placeholder="Paste your code, design notes, or reasoning..."
-                value={submissionText}
-                onChange={(e) => setSubmissionText(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono"
-              />
-              <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">
-                Analyze & Get Feedback
-              </button>
-              {feedback && (
-                <div className="p-3 rounded-lg bg-slate-950 border border-indigo-500/30 text-sm space-y-2">
-                  <div className="text-slate-200">{feedback.feedback}</div>
-                  <ul className="list-disc pl-5 text-xs text-slate-400 space-y-1">
-                    {feedback.suggestions.map((s, i) => (
-                      <li key={i}>{s}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <Button type="submit">
+                <Lightbulb className="w-4 h-4" /> Build Roadmap
+              </Button>
             </form>
-
-            <form onSubmit={handleGenerateQuiz} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-              <h2 className="font-semibold text-lg flex items-center gap-2">
-                <Wand2 className="w-4 h-4 text-purple-400" /> AI Quiz Generator
-              </h2>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  required
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={count}
-                  onChange={(e) => setCount(Number(e.target.value))}
-                  className="w-20 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
-                />
+          </Card>
+          {paths.map((lp) => (
+            <Card key={lp.id} title={lp.goal} actions={<Badge tone="indigo">{lp.target_category}</Badge>}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                {lp.steps.map((s) => (
+                  <div key={s.step} className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+                    Step {s.step}: {s.title} <Badge>{s.difficulty}</Badge>
+                  </div>
+                ))}
               </div>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-sm font-medium">
-                Generate Questions
-              </button>
-              {generatedQuiz.length > 0 && (
-                <div className="space-y-2 text-xs">
-                  {generatedQuiz.map((q) => (
-                    <div key={q.id} className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-                      <div className="font-semibold text-slate-200">{q.prompt}</div>
-                      <div className="text-slate-400 mt-1">{q.options.join(" • ")}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </form>
-          </div>
-        </>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {tab === "tools" && (
+        <Card title="AST + AI Code Explainer">
+          <textarea
+            rows={6}
+            value={codeInput}
+            onChange={(e) => setCodeInput(e.target.value)}
+            className="w-full font-mono text-sm p-3 rounded-lg bg-slate-950 border border-slate-700 mb-3"
+          />
+          <Button onClick={() => void explain()}>Explain Code</Button>
+          {explanation && (
+            <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-indigo-500/30 text-sm text-slate-200">
+              {explanation}
+            </div>
+          )}
+        </Card>
       )}
     </div>
   );
