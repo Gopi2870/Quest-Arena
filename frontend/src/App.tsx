@@ -20,6 +20,8 @@ import { EvaluatorWorkspacePage } from "./pages/EvaluatorWorkspacePage";
 import { OrganizerDashboardPage } from "./pages/OrganizerDashboardPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { DeveloperPortalPage } from "./pages/DeveloperPortalPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
@@ -86,6 +88,22 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <AdminDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <ProtectedRoute>
+                  <AnalyticsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/developer"
+              element={
+                <ProtectedRoute>
+                  <DeveloperPortalPage />
                 </ProtectedRoute>
               }
             />

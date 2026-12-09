@@ -16,6 +16,8 @@ import {
   FolderKanban,
   GraduationCap,
   ShieldAlert,
+  BarChart3,
+  Webhook,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -33,6 +35,8 @@ const navItems = [
   { to: "/ai", label: "Coach", icon: Sparkles },
   { to: "/notifications", label: "Alerts", icon: Bell },
   { to: "/portfolio", label: "Portfolio", icon: GraduationCap },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/developer", label: "Webhooks", icon: Webhook },
   { to: "/settings", label: "Settings", icon: Settings },
   { to: "/admin", label: "Admin", icon: ShieldAlert },
 ];
