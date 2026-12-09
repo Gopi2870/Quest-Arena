@@ -10,6 +10,7 @@ from app.api.v1 import (
     auth_identity,
     billing,
     challenge_ext,
+    challenge_v3,
     challenges,
     evaluator,
     gamification,
@@ -48,6 +49,7 @@ api_router.include_router(mentorship.router)
 api_router.include_router(snippets.router)
 api_router.include_router(rewards.router)
 api_router.include_router(notifications.router)
+api_router.include_router(challenge_v3.router)
 api_router.include_router(challenges.router)
 api_router.include_router(challenge_ext.router)
 api_router.include_router(evaluator.router)
