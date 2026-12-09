@@ -23,6 +23,7 @@ from app.models.challenge_ext import (
 from app.models.design_review import DesignReview
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerRating
+from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
@@ -110,4 +111,7 @@ __all__ = [
     "StudyRoom",
     "StudyRoomParticipant",
     "StudyRoomNote",
+    "MentorProfile",
+    "MentorshipSession",
+    "MentorshipStatus",
 ]
