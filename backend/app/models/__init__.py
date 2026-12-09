@@ -44,6 +44,7 @@ from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerR
 from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
+from app.models.org_v11 import OrganizationDepartment, OrganizationInvitation
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
 from app.models.platform import FeatureFlag
 from app.models.promo import PromoCode
@@ -134,6 +135,8 @@ __all__ = [
     "OrganizationCohort",
     "CohortMember",
     "OrganizationAnnouncement",
+    "OrganizationDepartment",
+    "OrganizationInvitation",
     "PromoCode",
     "PlayerRating",
     "MatchmakingTicket",

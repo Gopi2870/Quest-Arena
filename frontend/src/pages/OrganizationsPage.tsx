@@ -32,6 +32,20 @@ interface Announcement {
   body: string;
 }
 
+interface Department {
+  id: number;
+  name: string;
+  description: string;
+}
+
+interface OrgLeaderboardRow {
+  rank: number;
+  user_id: number;
+  username: string;
+  xp: number;
+  org_role: string;
+}
+
 export function OrganizationsPage() {
   const { user } = useAuth();
   const [orgs, setOrgs] = useState<Organization[]>([]);
@@ -40,6 +54,10 @@ export function OrganizationsPage() {
   const [orgChallenges, setOrgChallenges] = useState<Array<{ id: number; title: string; category: string }>>([]);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [orgLeaderboard, setOrgLeaderboard] = useState<OrgLeaderboardRow[]>([]);
+  const [deptName, setDeptName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
   const [name, setName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [chTitle, setChTitle] = useState("");
@@ -60,16 +78,42 @@ export function OrganizationsPage() {
 
   const selectOrg = async (org: Organization) => {
     setSelectedOrg(org);
-    const [an, chs, coh, anns] = await Promise.all([
+    const [an, chs, coh, anns, depts, lb] = await Promise.all([
       apiRequest<OrgAnalytics>(`/organizations/${org.id}/analytics`),
       apiRequest<Array<{ id: number; title: string; category: string }>>(`/organizations/${org.id}/challenges`),
       apiRequest<Cohort[]>(`/organizations/${org.id}/cohorts`),
       apiRequest<Announcement[]>(`/organizations/${org.id}/announcements`),
+      apiRequest<Department[]>(`/organizations/${org.id}/departments`).catch(() => []),
+      apiRequest<OrgLeaderboardRow[]>(`/organizations/${org.id}/leaderboard`).catch(() => []),
     ]);
     setAnalytics(an);
     setOrgChallenges(chs);
     setCohorts(coh);
     setAnnouncements(anns);
+    setDepartments(depts);
+    setOrgLeaderboard(lb);
+  };
+
+  const handleCreateDepartment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrg || !deptName.trim()) return;
+    await apiRequest(`/organizations/${selectedOrg.id}/departments`, {
+      method: "POST",
+      body: JSON.stringify({ name: deptName.trim() }),
+    });
+    setDeptName("");
+    await selectOrg(selectedOrg);
+  };
+
+  const handleSendInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrg || !inviteEmail.trim()) return;
+    const res = await apiRequest<{ token: string }>(`/organizations/${selectedOrg.id}/invitations`, {
+      method: "POST",
+      body: JSON.stringify({ invited_email: inviteEmail.trim(), role: "member" }),
+    });
+    setInviteEmail("");
+    setMessage(`Invitation token issued: ${res.token}`);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -300,6 +344,47 @@ export function OrganizationsPage() {
                 <div key={a.id} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sm">
                   <div className="font-semibold">{a.title}</div>
                   <div className="text-xs text-slate-400">{a.body}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-800">
+            <div className="space-y-3">
+              <h3 className="font-semibold text-sm">Departments ({departments.length})</h3>
+              <form onSubmit={handleCreateDepartment} className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Department name..."
+                  value={deptName}
+                  onChange={(e) => setDeptName(e.target.value)}
+                  className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+                />
+                <Button type="submit" size="sm">Add Dept</Button>
+              </form>
+              {departments.map((d) => (
+                <div key={d.id} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-sm">
+                  <div className="font-semibold">{d.name}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="font-semibold text-sm">Invite Member & Org Rankings</h3>
+              <form onSubmit={handleSendInvite} className="flex gap-2">
+                <input
+                  type="email"
+                  placeholder="member@company.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+                />
+                <Button type="submit" size="sm" variant="secondary">Invite</Button>
+              </form>
+              {orgLeaderboard.slice(0, 5).map((row) => (
+                <div key={row.user_id} className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+                  <span>#{row.rank} {row.username} ({row.org_role})</span>
+                  <span className="font-bold text-indigo-300">{row.xp} XP</span>
                 </div>
               ))}
             </div>

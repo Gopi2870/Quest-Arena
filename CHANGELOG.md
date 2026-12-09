@@ -2,7 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
-## [Unreleased] - Phase 10 Team Collaboration
+## [Unreleased] - Phase 11 Organization Portal
+- Added `OrganizationDepartment` and `OrganizationInvitation` models in `backend/app/models/org_v11.py` and migration `0028_org_departments_invites`.
+- Added `/api/v1/organizations/{id}/departments`, `/invitations`, `/invitations/accept`, `/leaderboard`, and `/monitoring` with strict tenant isolation in `backend/app/api/v1/org_v11.py`.
+- Upgraded `frontend/src/pages/OrganizationsPage.tsx` with Departments, Member Email Invitations, and Organization Rankings.
+- Added `backend/tests/test_org_portal_v11.py` (49 backend tests passing).
+
+## [v2.11.0] - Phase 10 Team Collaboration
 - Added `TeamJoinRequest` model and migration `0027_team_join_requests`.
 - Added `/api/v1/teams/leaderboard`, `/teams/{id}/join-requests`, `/join-requests/{req_id}/review`, and `/teams/{id}/performance` in `backend/app/api/v1/teams_v10.py`.
 - Upgraded `frontend/src/pages/TeamsPage.tsx` with Squad Leaderboard and Captain Join Request approval queue.
