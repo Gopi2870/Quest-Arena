@@ -23,6 +23,7 @@ from app.models.design_review import DesignReview
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
+from app.models.team_ext import TeamMessage
 from app.models.tournament import (
     MatchStatus,
     Team,
@@ -80,4 +81,5 @@ __all__ = [
     "AIMentorMessage",
     "LearningPath",
     "AIFeedbackRating",
+    "TeamMessage",
 ]

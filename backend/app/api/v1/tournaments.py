@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user
+from app.models.team_ext import TeamMessage
 from app.models.tournament import (
     MatchStatus,
     Team,
@@ -395,3 +396,126 @@ def report_match_result(
     db.commit()
     db.refresh(match)
     return match
+
+
+class TeamMessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=1000)
+
+
+@router.get("/teams/{team_id}/members")
+def list_team_members(team_id: int, db: Session = Depends(get_db)):
+    team = db.get(Team, team_id)
+    if not team:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team not found")
+    rows = db.execute(
+        select(User.id, User.username, User.level, User.xp, TeamMember.joined_at)
+        .join(TeamMember, TeamMember.user_id == User.id)
+        .where(TeamMember.team_id == team_id)
+    ).all()
+    return [
+        {
+            "user_id": r.id,
+            "username": r.username,
+            "level": r.level,
+            "xp": r.xp,
+            "is_captain": r.id == team.captain_id,
+            "joined_at": r.joined_at,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/teams/{team_id}/leave")
+def leave_team(team_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    team = db.get(Team, team_id)
+    if not team:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team not found")
+    if team.captain_id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Captain cannot leave team")
+    membership = db.scalar(
+        select(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == current_user.id)
+    )
+    if not membership:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not a team member")
+    db.delete(membership)
+    db.commit()
+    return {"status": "left"}
+
+
+@router.get("/teams/{team_id}/messages")
+def list_team_messages(
+    team_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    member = db.scalar(
+        select(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == current_user.id)
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Team membership required")
+    rows = db.execute(
+        select(TeamMessage, User.username)
+        .join(User, User.id == TeamMessage.user_id)
+        .where(TeamMessage.team_id == team_id)
+        .order_by(TeamMessage.created_at.desc())
+        .limit(50)
+    ).all()
+    return [
+        {"id": m.id, "user_id": m.user_id, "username": uname, "body": m.body, "created_at": m.created_at}
+        for m, uname in rows
+    ]
+
+
+@router.post("/teams/{team_id}/messages", status_code=status.HTTP_201_CREATED)
+def post_team_message(
+    team_id: int,
+    payload: TeamMessageCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    member = db.scalar(
+        select(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == current_user.id)
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Team membership required")
+    msg = TeamMessage(team_id=team_id, user_id=current_user.id, body=payload.body)
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+    return {"id": msg.id, "team_id": msg.team_id, "user_id": msg.user_id, "body": msg.body}
+
+
+@router.get("/tournaments/{tournament_id}/standings")
+def get_tournament_standings(tournament_id: int, db: Session = Depends(get_db)):
+    t = db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found")
+    entries = list(
+        db.scalars(select(TournamentEntry).where(TournamentEntry.tournament_id == tournament_id)).all()
+    )
+    matches = list(
+        db.scalars(
+            select(TournamentMatch).where(
+                TournamentMatch.tournament_id == tournament_id,
+                TournamentMatch.status == MatchStatus.COMPLETED,
+            )
+        ).all()
+    )
+    teams = {
+        tm.id: tm.name
+        for tm in db.scalars(select(Team).where(Team.id.in_([e.team_id for e in entries]))).all()
+    } if entries else {}
+
+    stats: dict[int, dict] = {
+        e.team_id: {"team_id": e.team_id, "team_name": teams.get(e.team_id, f"Team #{e.team_id}"), "wins": 0, "losses": 0, "points": 0}
+        for e in entries
+    }
+    for m in matches:
+        if m.winner_team_id and m.winner_team_id in stats:
+            stats[m.winner_team_id]["wins"] += 1
+            stats[m.winner_team_id]["points"] += 3
+        loser = m.team_b_id if m.winner_team_id == m.team_a_id else m.team_a_id
+        if loser and loser in stats:
+            stats[loser]["losses"] += 1
+
+    return sorted(stats.values(), key=lambda x: (x["points"], x["wins"]), reverse=True)
