@@ -14,6 +14,8 @@ import {
   Settings,
   ClipboardCheck,
   FolderKanban,
+  GraduationCap,
+  ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -30,7 +32,9 @@ const navItems = [
   { to: "/billing", label: "Arena Pass", icon: CreditCard },
   { to: "/ai", label: "Coach", icon: Sparkles },
   { to: "/notifications", label: "Alerts", icon: Bell },
+  { to: "/portfolio", label: "Portfolio", icon: GraduationCap },
   { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/admin", label: "Admin", icon: ShieldAlert },
 ];
 
 export function Layout() {

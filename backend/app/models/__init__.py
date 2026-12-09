@@ -3,6 +3,7 @@ from app.models.ai_log import AIInteractionLog
 from app.models.audit import AuditLog
 from app.models.auth_ext import UserAPIKey, UserSession
 from app.models.billing import Invoice, Subscription, SubscriptionStatus, SubscriptionTier
+from app.models.certificate import Certificate
 from app.models.challenge import (
     Challenge,
     ChallengeCategory,
@@ -23,6 +24,7 @@ from app.models.design_review import DesignReview
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
+from app.models.platform import FeatureFlag
 from app.models.team_ext import TeamMessage
 from app.models.tournament import (
     MatchStatus,
@@ -82,4 +84,6 @@ __all__ = [
     "LearningPath",
     "AIFeedbackRating",
     "TeamMessage",
+    "Certificate",
+    "FeatureFlag",
 ]
