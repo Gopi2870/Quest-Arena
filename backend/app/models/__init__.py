@@ -27,6 +27,11 @@ from app.models.challenge_ext import (
     ExecutionJobStatus,
     SubmissionExecutionJob,
 )
+from app.models.challenge_v3 import (
+    ChallengePrerequisite,
+    ChallengeTemplate,
+    ChallengeVersion,
+)
 from app.models.design_review import DesignReview
 from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerRating
@@ -99,6 +104,9 @@ __all__ = [
     "LoginHistory",
     "ChallengeBookmark",
     "ChallengeComment",
+    "ChallengeTemplate",
+    "ChallengeVersion",
+    "ChallengePrerequisite",
     "SubmissionExecutionJob",
     "ExecutionJobStatus",
     "PromptTemplate",
