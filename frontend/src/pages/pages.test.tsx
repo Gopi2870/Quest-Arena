@@ -8,6 +8,16 @@ import { DashboardPage } from "./DashboardPage";
 import { ChallengesPage } from "./ChallengesPage";
 import { LeaderboardPage } from "./LeaderboardPage";
 import { BillingPage } from "./BillingPage";
+import { QuestionBankPage } from "./QuestionBankPage";
+import { LiveArenaPage } from "./LiveArenaPage";
+import { TeamsPage } from "./TeamsPage";
+import { TournamentsPage } from "./TournamentsPage";
+import { AIStudioPage } from "./AIStudioPage";
+import { OrganizationsPage } from "./OrganizationsPage";
+import { AnalyticsPage } from "./AnalyticsPage";
+import { DeveloperPortalPage } from "./DeveloperPortalPage";
+import { NotificationsPage } from "./NotificationsPage";
+import { AdminDashboardPage } from "./AdminDashboardPage";
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(
@@ -26,7 +36,7 @@ describe("QuestArena Pages", () => {
     expect(screen.getByText("Join QuestArena")).toBeInTheDocument();
   });
 
-  it("renders DashboardPage, ChallengesPage, LeaderboardPage, and BillingPage", () => {
+  it("renders DashboardPage, ChallengesPage, LeaderboardPage, BillingPage, and QuestionBankPage", () => {
     renderWithProviders(<DashboardPage />);
     expect(screen.getByText("Enter the QuestArena")).toBeInTheDocument();
 
@@ -38,5 +48,39 @@ describe("QuestArena Pages", () => {
 
     renderWithProviders(<BillingPage />);
     expect(screen.getByText("Plans & Billing")).toBeInTheDocument();
+
+    renderWithProviders(<QuestionBankPage />);
+    expect(screen.getByText("Question Bank")).toBeInTheDocument();
+  });
+
+  it("renders LiveArenaPage, TeamsPage, TournamentsPage, AIStudioPage, and OrganizationsPage", () => {
+    renderWithProviders(<LiveArenaPage />);
+    expect(screen.getByText("Live Multiplayer Arena")).toBeInTheDocument();
+
+    renderWithProviders(<TeamsPage />);
+    expect(screen.getByText("Teams")).toBeInTheDocument();
+
+    renderWithProviders(<TournamentsPage />);
+    expect(screen.getByText("Tournaments")).toBeInTheDocument();
+
+    renderWithProviders(<AIStudioPage />);
+    expect(screen.getByText(/AI Coach/)).toBeInTheDocument();
+
+    renderWithProviders(<OrganizationsPage />);
+    expect(screen.getByText(/Organization Portals/)).toBeInTheDocument();
+  });
+
+  it("renders AnalyticsPage, DeveloperPortalPage, NotificationsPage, and AdminDashboardPage", () => {
+    renderWithProviders(<AnalyticsPage />);
+    expect(screen.getByText("Analytics & Reporting")).toBeInTheDocument();
+
+    renderWithProviders(<DeveloperPortalPage />);
+    expect(screen.getByText("Developer Webhooks")).toBeInTheDocument();
+
+    renderWithProviders(<NotificationsPage />);
+    expect(screen.getByText("Notifications")).toBeInTheDocument();
+
+    renderWithProviders(<AdminDashboardPage />);
+    expect(screen.getByText("Super Admin Console")).toBeInTheDocument();
   });
 });

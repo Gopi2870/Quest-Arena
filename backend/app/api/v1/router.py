@@ -12,10 +12,12 @@ from app.api.v1 import (
     challenges,
     evaluator,
     gamification,
+    matchmaking,
     notifications,
     org_ext,
     organizations,
     portfolio,
+    question_bank,
     realtime,
     tournaments,
     users,
@@ -29,6 +31,8 @@ api_router.include_router(admin.router)
 api_router.include_router(portfolio.router)
 api_router.include_router(analytics.router)
 api_router.include_router(webhooks.router)
+api_router.include_router(matchmaking.router)
+api_router.include_router(question_bank.router)
 api_router.include_router(notifications.router)
 api_router.include_router(challenges.router)
 api_router.include_router(challenge_ext.router)
