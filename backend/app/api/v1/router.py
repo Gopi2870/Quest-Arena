@@ -17,6 +17,7 @@ from app.api.v1 import (
     assessments_v34,
     auth,
     auth_identity,
+    bi_v38,
     billing,
     billing_v14,
     challenge_ext,
@@ -67,6 +68,7 @@ api_router.include_router(portfolio_v13.router)
 api_router.include_router(analytics.router)
 api_router.include_router(analytics_v12.router)
 api_router.include_router(analytics_v25.router)
+api_router.include_router(bi_v38.router)
 api_router.include_router(webhooks.router)
 api_router.include_router(matchmaking.router)
 api_router.include_router(question_bank.router)

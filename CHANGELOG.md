@@ -2,6 +2,11 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.38.0] - Phase 38 & 41 Business Intelligence & Testing Expansion
+- Added subscription & event ticket revenue intelligence, cross-organization comparison, and user skill progression endpoints (`/api/v1/analytics/v3/*`) in `backend/app/services/bi_v38.py` and `backend/app/api/v1/bi_v38.py`.
+- Added `backend/tests/test_bi_v38.py` (79 backend tests).
+- Added `frontend/src/pages/pages_v41.test.tsx` testing API-connected `AnalyticsPage`, `AdminDashboardPage`, and RBAC `ProtectedRoute` enforcement (19 frontend Vitest tests).
+
 ## [v2.34.0] - Phase 33 & 34 AI Quotas, Prompt Versions, Rubric Templates & Aptitude Workspace
 - Added `DesignRubricTemplate`, `AssessmentScheduleWindow`, and `AIUsageQuota` models in `backend/app/models/assessment_v34.py` and migration `0038_ai_quotas_and_rubrics_v34`.
 - Added daily AI quota enforcement, prompt version auto-increment, and feedback summary in `backend/app/services/ai_quota_service.py` and `/api/v1/ai/v3/*` in `backend/app/api/v1/ai_v33.py`.
