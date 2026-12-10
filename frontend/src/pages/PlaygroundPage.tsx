@@ -33,10 +33,20 @@ interface ExecutionJobItem {
   score: number;
 }
 
+interface StarterTemplate {
+  id: string;
+  title: string;
+  language: string;
+  complexity: string;
+  stdin: string;
+  code: string;
+}
+
 export function PlaygroundPage() {
   const { user } = useAuth();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [languages, setLanguages] = useState<LanguageInfo[]>([]);
+  const [templates, setTemplates] = useState<StarterTemplate[]>([]);
   const [selectedLang, setSelectedLang] = useState("python");
   const [providerHealth, setProviderHealth] = useState<{ active_provider: string } | null>(null);
   const [jobs, setJobs] = useState<ExecutionJobItem[]>([]);
@@ -48,14 +58,16 @@ export function PlaygroundPage() {
   const [notice, setNotice] = useState("");
 
   const load = async () => {
-    const [snips, langs, health] = await Promise.all([
+    const [snips, langs, health, tmpls] = await Promise.all([
       apiRequest<Snippet[]>("/snippets"),
       apiRequest<LanguageInfo[]>("/coding/languages"),
       apiRequest<{ active_provider: string }>("/coding/providers/health"),
+      apiRequest<StarterTemplate[]>("/snippets/templates"),
     ]);
     setSnippets(snips);
     setLanguages(langs);
     setProviderHealth(health);
+    setTemplates(tmpls);
     if (user) {
       const myJobs = await apiRequest<ExecutionJobItem[]>("/coding/jobs/my").catch(() => []);
       setJobs(myJobs);
@@ -115,6 +127,28 @@ export function PlaygroundPage() {
       </div>
 
       {notice && <Alert tone="success">{notice}</Alert>}
+
+      {templates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-400">Starter Templates:</span>
+          {templates.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setTitle(t.title);
+                setSelectedLang(t.language);
+                setCode(t.code);
+                setStdin(t.stdin);
+                setNotice(`Loaded ${t.title} (${t.complexity})`);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200"
+            >
+              {t.title} [{t.language}]
+            </button>
+          ))}
+        </div>
+      )}
 
       <Card title="Sandbox Editor">
         <form onSubmit={handleSave} className="space-y-3">
