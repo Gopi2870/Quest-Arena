@@ -2,6 +2,7 @@ from app.models.ai_ext import AIFeedbackRating, AIMentorMessage, LearningPath, P
 from app.models.ai_log import AIInteractionLog
 from app.models.ai_v21 import AIEvaluationCase, AIGeneratedDraft, AIModelConfig
 from app.models.aptitude import AptitudePracticeSession
+from app.models.assessment_v34 import AIUsageQuota, AssessmentScheduleWindow, DesignRubricTemplate
 from app.models.audit import AuditLog
 from app.models.auth_ext import (
     EmailVerificationToken,
@@ -184,4 +185,7 @@ __all__ = [
     "RevokedToken",
     "QuestDefinition",
     "UserQuestProgress",
+    "DesignRubricTemplate",
+    "AssessmentScheduleWindow",
+    "AIUsageQuota",
 ]

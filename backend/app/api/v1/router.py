@@ -7,12 +7,14 @@ from app.api.v1 import (
     ai_advanced,
     ai_v7,
     ai_v21,
+    ai_v33,
     analytics,
     analytics_v12,
     analytics_v25,
     aptitude,
     assessments,
     assessments_v22,
+    assessments_v34,
     auth,
     auth_identity,
     billing,
@@ -85,6 +87,7 @@ api_router.include_router(challenge_ext.router)
 api_router.include_router(evaluator.router)
 api_router.include_router(assessments.router)
 api_router.include_router(assessments_v22.router)
+api_router.include_router(assessments_v34.router)
 api_router.include_router(gamification.router)
 api_router.include_router(gamification_v8.router)
 api_router.include_router(quests_v37.router)
@@ -96,6 +99,7 @@ api_router.include_router(ai.router)
 api_router.include_router(ai_advanced.router)
 api_router.include_router(ai_v7.router)
 api_router.include_router(ai_v21.router)
+api_router.include_router(ai_v33.router)
 api_router.include_router(organizations.router)
 api_router.include_router(org_ext.router)
 api_router.include_router(org_v11.router)
