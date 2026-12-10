@@ -237,3 +237,55 @@ def get_code_review_trend(
         "average_score": round(sum(scores) / len(scores), 2),
         "score_delta": round(scores[-1] - scores[0], 2),
     }
+
+
+@router.get("/my-interactions")
+def list_my_ai_interactions(
+    action: str | None = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(AIInteractionLog).where(AIInteractionLog.user_id == current_user.id)
+    if action:
+        stmt = stmt.where(AIInteractionLog.action == action.strip())
+    rows = list(db.scalars(stmt.order_by(desc(AIInteractionLog.id)).limit(limit)).all())
+    return [
+        {
+            "id": r.id,
+            "action": r.action,
+            "provider": r.provider,
+            "prompt_summary": r.prompt_summary,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.get("/my-summary")
+def get_my_ai_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    total_interactions = int(
+        db.scalar(select(func.count(AIInteractionLog.id)).where(AIInteractionLog.user_id == current_user.id)) or 0
+    )
+    action_rows = db.execute(
+        select(AIInteractionLog.action, func.count(AIInteractionLog.id))
+        .where(AIInteractionLog.user_id == current_user.id)
+        .group_by(AIInteractionLog.action)
+    ).all()
+    provider_rows = db.execute(
+        select(AIInteractionLog.provider, func.count(AIInteractionLog.id))
+        .where(AIInteractionLog.user_id == current_user.id)
+        .group_by(AIInteractionLog.provider)
+    ).all()
+    ratings_given = int(
+        db.scalar(select(func.count(AIFeedbackRating.id)).where(AIFeedbackRating.user_id == current_user.id)) or 0
+    )
+    return {
+        "total_interactions": total_interactions,
+        "by_action": {act: int(cnt) for act, cnt in action_rows},
+        "by_provider": {prov: int(cnt) for prov, cnt in provider_rows},
+        "feedback_ratings_given": ratings_given,
+    }
