@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from contextlib import contextmanager
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -27,3 +28,14 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+@contextmanager
+def transactional(db: Session) -> Generator[Session, None, None]:
+    """Execute a multi-step unit of work within a single commit/rollback boundary."""
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
