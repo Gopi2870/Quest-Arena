@@ -37,6 +37,7 @@ from app.api.v1 import (
     portfolio,
     portfolio_v13,
     question_bank,
+    quests_v37,
     realtime,
     rewards,
     seasons,
@@ -86,6 +87,7 @@ api_router.include_router(assessments.router)
 api_router.include_router(assessments_v22.router)
 api_router.include_router(gamification.router)
 api_router.include_router(gamification_v8.router)
+api_router.include_router(quests_v37.router)
 api_router.include_router(tournaments.router)
 api_router.include_router(teams_v10.router)
 api_router.include_router(tournaments_v9.router)

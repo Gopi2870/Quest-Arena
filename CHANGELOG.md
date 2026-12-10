@@ -2,6 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.37.0] - Phase 37 Advanced Gamification Quests & Anti-Abuse
+- Added `QuestDefinition` and `UserQuestProgress` models in `backend/app/models/quests_v37.py` and migration `0037_gamification_quests_v37`.
+- Added cadence-aware quest progression (`daily`, `weekly`, `seasonal`), idempotent XP claims, and hourly XP velocity anti-abuse guard (`MAX_HOURLY_QUEST_XP = 2000`) in `backend/app/services/quests_v37.py`.
+- Added `/api/v1/gamification/v2/quests`, `/quests/my`, `/quests/{id}/progress`, `/quests/{id}/claim`, and `/rewards/analytics` in `backend/app/api/v1/quests_v37.py`.
+- Added `backend/tests/test_gamification_quests_v37.py` (77 backend tests).
+
 ## [v2.32.0] - Phase 32 Deep Frontend Engineering
 - Connected Platform Challenge Conversion Funnel (`/analytics/v2/conversion-funnel`) and Platform Category Accuracy (`/analytics/v2/category-accuracy`) into `frontend/src/pages/AnalyticsPage.tsx`.
 - Connected Security Posture (`/security/v2/posture`), Runtime Telemetry (`/system/metrics`), and Dead-Letter Queue status (`/jobs/admin/dead-letter`) into `frontend/src/pages/AdminDashboardPage.tsx`.
