@@ -11,6 +11,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.core.security_audit import validate_safe_external_url, validate_upload_metadata
 from app.models.audit import AuditLog
+from app.models.auth_ext import UserAPIKey, UserMFA, UserSession
 from app.models.user import User, UserRole
 
 router = APIRouter(prefix="/security/v2", tags=["Security & Abuse Prevention"])
@@ -98,3 +99,50 @@ def get_security_events_summary(
     ).all()
     by_action = {act: int(cnt) for act, cnt in rows}
     return {"window_hours": 24, "total_events": sum(by_action.values()), "by_action": by_action}
+
+
+@router.get("/my-checklist")
+def get_my_security_checklist(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(UTC)
+    mfa = db.scalar(select(UserMFA).where(UserMFA.user_id == current_user.id))
+    mfa_enabled = bool(mfa and mfa.is_enabled)
+    active_sessions = int(
+        db.scalar(
+            select(func.count(UserSession.id)).where(
+                UserSession.user_id == current_user.id,
+                UserSession.is_revoked.is_(False),
+                UserSession.expires_at > now,
+            )
+        )
+        or 0
+    )
+    api_keys_count = int(
+        db.scalar(select(func.count(UserAPIKey.id)).where(UserAPIKey.user_id == current_user.id)) or 0
+    )
+    email_verified = bool(current_user.email_verified)
+    score = 40
+    recommendations: list[str] = []
+    if email_verified:
+        score += 25
+    else:
+        recommendations.append("Verify your email address.")
+    if mfa_enabled:
+        score += 25
+    else:
+        recommendations.append("Enable TOTP multi-factor authentication.")
+    if active_sessions <= 3:
+        score += 10
+    else:
+        recommendations.append("Review and revoke unused active sessions.")
+
+    return {
+        "score": score,
+        "email_verified": email_verified,
+        "mfa_enabled": mfa_enabled,
+        "active_sessions_count": active_sessions,
+        "api_keys_count": api_keys_count,
+        "recommendations": recommendations,
+    }
