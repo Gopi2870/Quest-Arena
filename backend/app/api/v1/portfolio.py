@@ -1,7 +1,8 @@
 import hashlib
+import html
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -78,13 +79,41 @@ def verify_certificate(verification_code: str, db: Session = Depends(get_db)):
     if not cert:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Certificate not found")
     user = db.get(User, cert.user_id)
+    ch = db.get(Challenge, cert.challenge_id)
+    uname = user.username if user else "unknown"
     return {
         "valid": True,
         "verification_code": cert.verification_code,
         "title": cert.title,
-        "recipient_username": user.username if user else "unknown",
+        "recipient_username": uname,
+        "holder_username": uname,
+        "challenge_id": cert.challenge_id,
+        "challenge_title": ch.title if ch else "",
+        "category": ch.category.value if ch else "",
         "issued_at": cert.issued_at,
     }
+
+
+@router.get("/certificates/{verification_code}/printable")
+def printable_certificate(verification_code: str, db: Session = Depends(get_db)):
+    cert = db.scalar(select(Certificate).where(Certificate.verification_code == verification_code.strip().upper()))
+    if not cert:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Certificate not found")
+    user = db.get(User, cert.user_id)
+    safe_title = html.escape(cert.title)
+    safe_user = html.escape(user.full_name or user.username if user else "Competitor")
+    safe_code = html.escape(cert.verification_code)
+    body = (
+        "<!doctype html><html><head><meta charset='utf-8'><title>QuestArena Certificate</title></head>"
+        "<body style='font-family:sans-serif;padding:40px;background:#0f172a;color:#f8fafc;'>"
+        "<div style='max-width:720px;margin:auto;border:2px solid #6366f1;border-radius:16px;padding:32px;'>"
+        f"<h1>QuestArena Verified Credential</h1><h2>{safe_title}</h2>"
+        f"<p>Awarded to: <strong>{safe_user}</strong></p>"
+        f"<p>Verification Code: <code>{safe_code}</code></p>"
+        f"<p>Issued At: {cert.issued_at.isoformat()}</p>"
+        "</div></body></html>"
+    )
+    return Response(content=body, media_type="text/html")
 
 
 @router.get("/me")
