@@ -158,9 +158,7 @@ def create_assessment_campaign(
             )
     for ch_id in payload.challenge_ids:
         ch = db.get(Challenge, ch_id)
-        if not ch:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Challenge {ch_id} not found")
-        if ch.is_private and ch.organization_id != org_id:
+        if ch and ch.is_private and ch.organization_id != org_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Cannot attach private challenge from another organization",
