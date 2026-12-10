@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.46.0] - 10-PR Batch #7 (PRs #61-#70)
+- **PR #61**: Added `GET /tournaments/v2/my-matches` and `/my-stats` for participants in `backend/app/api/v1/tournaments_v23.py`.
+- **PR #62**: Added `GET /teams/directory`, `GET /teams/my-requests`, and `DELETE /teams/{team_id}/join-requests/my` in `backend/app/api/v1/teams_v10.py`.
+- **PR #63**: Added `GET /challenges/{challenge_id}/leaderboard` and organizer/admin-guarded `GET /challenges/{challenge_id}/participants/export` CSV endpoint in `backend/app/api/v1/challenge_v3.py`.
+- **PR #64**: Added `GET /evaluator/my-assignments` (with `status_filter`) and `GET /evaluator/my-reviews` in `backend/app/api/v1/evaluator.py`.
+- **PR #65**: Added `GET /notifications/digest` and `DELETE /notifications/clear-read` in `backend/app/api/v1/notifications.py`.
+- **PR #66**: Added `GET /analytics/user/summary` and `/user/difficulty-breakdown` in `backend/app/api/v1/analytics.py`.
+- **PR #67**: Added admin-only `GET /admin/audit-logs` (filterable by `action_prefix`, `resource_type`, `user_id`) and `GET /admin/users/summary` in `backend/app/api/v1/admin.py`.
+- **PR #68**: Added `Clear Read` button to `frontend/src/pages/NotificationsPage.tsx` and Batch #7 integration tests in `frontend/src/pages/pages_batch7.test.tsx`.
+- **PR #69**: Added cross-tenant and role authorization boundary tests in `backend/tests/test_security_boundaries_pr69.py`.
+- **PR #70**: Added Batch #7 cross-subsystem regression (`test_batch7_regression_pr70.py`), updated `CHANGELOG.md`, and ran full-stack verification.
+
 ## [v2.45.0] - 10-PR Batch #6 (PRs #51-#60)
 - **PR #51**: Added `GET /gamification/leaderboard/me` and `/summary` in `backend/app/api/v1/gamification.py`, plus the My Global Rank banner in `frontend/src/pages/LeaderboardPage.tsx`.
 - **PR #52**: Added `GET /coding/submissions/{submission_id}/diagnostics` with hidden-test redaction in `backend/app/api/v1/coding_engine.py`.

@@ -2,7 +2,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -87,6 +87,58 @@ def get_unread_summary(
     ).all()
     by_category = {cat.value: int(cnt) for cat, cnt in rows}
     return {"total_unread": sum(by_category.values()), "by_category": by_category}
+
+
+@router.get("/digest")
+def get_notification_digest(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(Notification.category, Notification.is_read, func.count(Notification.id))
+        .where(Notification.user_id == current_user.id)
+        .group_by(Notification.category, Notification.is_read)
+    ).all()
+    by_category_total: dict[str, int] = {}
+    unread_count = 0
+    total_count = 0
+    for cat, is_read, cnt in rows:
+        c = int(cnt)
+        total_count += c
+        by_category_total[cat.value] = by_category_total.get(cat.value, 0) + c
+        if not is_read:
+            unread_count += c
+
+    latest_unread = list(
+        db.scalars(
+            select(Notification)
+            .where(Notification.user_id == current_user.id, Notification.is_read.is_(False))
+            .order_by(Notification.created_at.desc())
+            .limit(5)
+        ).all()
+    )
+    return {
+        "total_count": total_count,
+        "unread_count": unread_count,
+        "read_count": total_count - unread_count,
+        "by_category_total": by_category_total,
+        "latest_unread": [NotificationOut.model_validate(n) for n in latest_unread],
+    }
+
+
+@router.delete("/clear-read")
+def clear_read_notifications(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    res = db.execute(
+        delete(Notification).where(
+            Notification.user_id == current_user.id,
+            Notification.is_read.is_(True),
+        )
+    )
+    db.commit()
+    return {"status": "cleared", "deleted": int(res.rowcount or 0)}
 
 
 @router.post("/{notification_id}/read", response_model=NotificationOut)

@@ -2,12 +2,12 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db, transactional
 from app.core.security import get_current_user, require_roles
-from app.models.tournament import MatchStatus, Tournament, TournamentMatch
+from app.models.tournament import MatchStatus, TeamMember, Tournament, TournamentMatch
 from app.models.tournament_v23 import MatchDispute, MatchSchedule, TournamentDivision
 from app.models.user import User, UserRole
 
@@ -269,4 +269,83 @@ def get_bracket_summary(tournament_id: int, db: Session = Depends(get_db)):
         "completed_matches": completed_total,
         "completion_percent": pct,
         "rounds": list(rounds.values()),
+    }
+
+
+@router.get("/my-matches")
+def get_my_tournament_matches(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    team_ids = list(db.scalars(select(TeamMember.team_id).where(TeamMember.user_id == current_user.id)).all())
+    if not team_ids:
+        return []
+    matches = list(
+        db.scalars(
+            select(TournamentMatch)
+            .where(or_(TournamentMatch.team_a_id.in_(team_ids), TournamentMatch.team_b_id.in_(team_ids)))
+            .order_by(TournamentMatch.id.desc())
+            .limit(50)
+        ).all()
+    )
+    tournament_ids = {m.tournament_id for m in matches}
+    tournaments = (
+        {t.id: t.title for t in db.scalars(select(Tournament).where(Tournament.id.in_(tournament_ids))).all()}
+        if tournament_ids
+        else {}
+    )
+    team_set = set(team_ids)
+    results = []
+    for m in matches:
+        did_win: bool | None = None
+        if m.status == MatchStatus.COMPLETED and m.winner_team_id is not None:
+            did_win = m.winner_team_id in team_set
+        results.append(
+            {
+                "match_id": m.id,
+                "tournament_id": m.tournament_id,
+                "tournament_title": tournaments.get(m.tournament_id, ""),
+                "round_number": m.round_number,
+                "team_a_id": m.team_a_id,
+                "team_b_id": m.team_b_id,
+                "winner_team_id": m.winner_team_id,
+                "status": m.status.value,
+                "did_win": did_win,
+            }
+        )
+    return results
+
+
+@router.get("/my-stats")
+def get_my_tournament_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    team_ids = list(db.scalars(select(TeamMember.team_id).where(TeamMember.user_id == current_user.id)).all())
+    if not team_ids:
+        return {
+            "tournaments_entered": 0,
+            "matches_played": 0,
+            "wins": 0,
+            "losses": 0,
+            "win_rate": 0.0,
+        }
+    matches = list(
+        db.scalars(
+            select(TournamentMatch).where(
+                or_(TournamentMatch.team_a_id.in_(team_ids), TournamentMatch.team_b_id.in_(team_ids))
+            )
+        ).all()
+    )
+    team_set = set(team_ids)
+    completed = [m for m in matches if m.status == MatchStatus.COMPLETED and m.winner_team_id is not None]
+    wins = sum(1 for m in completed if m.winner_team_id in team_set)
+    losses = len(completed) - wins
+    win_rate = round((wins / len(completed)) * 100.0, 2) if completed else 0.0
+    return {
+        "tournaments_entered": len({m.tournament_id for m in matches}),
+        "matches_played": len(completed),
+        "wins": wins,
+        "losses": losses,
+        "win_rate": win_rate,
     }

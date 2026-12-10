@@ -1,7 +1,9 @@
+import csv
+import io
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from app.models.challenge import (
     Challenge,
     ChallengeCategory,
     ChallengeDifficulty,
+    ChallengeParticipation,
     ChallengeStatus,
     Submission,
 )
@@ -306,3 +309,86 @@ def check_prerequisites(
                 }
             )
     return {"eligible": len(unmet) == 0, "unmet_prerequisites": unmet}
+
+
+@router.get("/{challenge_id}/leaderboard")
+def get_challenge_leaderboard(
+    challenge_id: int,
+    limit: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
+
+    rows = db.execute(
+        select(
+            User.id.label("user_id"),
+            User.username,
+            func.max(Submission.score).label("best_score"),
+            func.count(Submission.id).label("attempts"),
+            func.min(Submission.id).label("first_submission_id"),
+        )
+        .join(Submission, Submission.user_id == User.id)
+        .where(Submission.challenge_id == challenge_id)
+        .group_by(User.id, User.username)
+        .order_by(desc("best_score"), "first_submission_id")
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "rank": idx,
+            "user_id": r.user_id,
+            "username": r.username,
+            "best_score": float(r.best_score or 0.0),
+            "attempts": int(r.attempts),
+        }
+        for idx, r in enumerate(rows, start=1)
+    ]
+
+
+@router.get("/{challenge_id}/participants/export")
+def export_challenge_participants_csv(
+    challenge_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
+    if challenge.creator_id != current_user.id and current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to export participants")
+
+    participations = db.execute(
+        select(ChallengeParticipation, User.username, User.email)
+        .join(User, User.id == ChallengeParticipation.user_id)
+        .where(ChallengeParticipation.challenge_id == challenge_id)
+        .order_by(ChallengeParticipation.registered_at.asc())
+    ).all()
+
+    scores = dict(
+        db.execute(
+            select(Submission.user_id, func.max(Submission.score))
+            .where(Submission.challenge_id == challenge_id)
+            .group_by(Submission.user_id)
+        ).all()
+    )
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["user_id", "username", "email", "participation_status", "best_score", "registered_at"])
+    for p, username, email in participations:
+        writer.writerow([
+            p.user_id,
+            username,
+            email,
+            p.status.value,
+            float(scores.get(p.user_id, 0.0) or 0.0),
+            p.registered_at.isoformat(),
+        ])
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="challenge_{challenge_id}_participants.csv"'},
+    )

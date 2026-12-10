@@ -280,3 +280,79 @@ def remove_or_leave_team_member(
     db.delete(membership)
     db.commit()
     return {"status": "removed", "team_id": team_id, "user_id": member_user_id}
+
+
+@router.get("/directory")
+def search_team_directory(
+    q: str = Query(default="", max_length=100),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(
+            Team.id,
+            Team.name,
+            Team.captain_id,
+            Team.created_at,
+            func.count(TeamMember.user_id).label("member_count"),
+        )
+        .outerjoin(TeamMember, TeamMember.team_id == Team.id)
+        .group_by(Team.id, Team.name, Team.captain_id, Team.created_at)
+    )
+    if q.strip():
+        stmt = stmt.where(Team.name.ilike(f"%{q.strip()}%"))
+    rows = db.execute(stmt.order_by(Team.name.asc()).offset(offset).limit(limit)).all()
+    return [
+        {
+            "team_id": r.id,
+            "name": r.name,
+            "captain_id": r.captain_id,
+            "member_count": int(r.member_count),
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.get("/my-requests")
+def get_my_join_requests(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(TeamJoinRequest, Team.name)
+        .join(Team, Team.id == TeamJoinRequest.team_id)
+        .where(TeamJoinRequest.user_id == current_user.id)
+        .order_by(TeamJoinRequest.id.desc())
+    ).all()
+    return [
+        {
+            "id": req.id,
+            "team_id": req.team_id,
+            "team_name": team_name,
+            "status": req.status,
+            "message": req.message,
+            "created_at": req.created_at.isoformat(),
+            "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
+        }
+        for req, team_name in rows
+    ]
+
+
+@router.delete("/{team_id}/join-requests/my")
+def withdraw_my_join_request(
+    team_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    req = db.scalar(
+        select(TeamJoinRequest).where(TeamJoinRequest.team_id == team_id, TeamJoinRequest.user_id == current_user.id)
+    )
+    if not req:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Join request not found")
+    if req.status != "pending":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only pending join requests can be withdrawn")
+    db.delete(req)
+    db.commit()
+    return {"status": "withdrawn", "team_id": team_id}

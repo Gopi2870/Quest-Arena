@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -162,3 +162,60 @@ def get_evaluator_calibration(
             for r in rows
         ]
     }
+
+
+@router.get("/my-assignments")
+def get_my_evaluator_assignments(
+    status_filter: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(DesignEvaluatorAssignment, Submission.challenge_id, Challenge.title)
+        .join(Submission, Submission.id == DesignEvaluatorAssignment.submission_id)
+        .join(Challenge, Challenge.id == Submission.challenge_id)
+        .where(DesignEvaluatorAssignment.evaluator_id == current_user.id)
+    )
+    if status_filter:
+        stmt = stmt.where(DesignEvaluatorAssignment.status == status_filter)
+    rows = db.execute(stmt.order_by(DesignEvaluatorAssignment.id.desc())).all()
+    return [
+        {
+            "assignment_id": a.id,
+            "submission_id": a.submission_id,
+            "challenge_id": challenge_id,
+            "challenge_title": ch_title,
+            "status": a.status,
+            "assigned_at": a.created_at.isoformat(),
+        }
+        for a, challenge_id, ch_title in rows
+    ]
+
+
+@router.get("/my-reviews")
+def get_my_design_reviews(
+    limit: int = Query(default=25, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(DesignReview, Submission.challenge_id, Challenge.title)
+        .join(Submission, Submission.id == DesignReview.submission_id)
+        .join(Challenge, Challenge.id == Submission.challenge_id)
+        .where(DesignReview.reviewer_id == current_user.id)
+        .order_by(DesignReview.created_at.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "review_id": r.id,
+            "submission_id": r.submission_id,
+            "challenge_id": challenge_id,
+            "challenge_title": ch_title,
+            "total_score": r.total_score,
+            "rubric_scores": r.rubric_scores,
+            "comments": r.comments,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r, challenge_id, ch_title in rows
+    ]
