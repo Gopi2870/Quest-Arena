@@ -30,6 +30,7 @@ from app.api.v1 import (
     notifications,
     org_ext,
     org_v11,
+    org_v24,
     organizations,
     portfolio,
     portfolio_v13,
@@ -92,6 +93,7 @@ api_router.include_router(ai_v21.router)
 api_router.include_router(organizations.router)
 api_router.include_router(org_ext.router)
 api_router.include_router(org_v11.router)
+api_router.include_router(org_v24.router)
 api_router.include_router(billing.router)
 api_router.include_router(billing_v14.router)
 api_router.include_router(realtime.router)

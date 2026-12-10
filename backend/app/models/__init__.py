@@ -48,6 +48,7 @@ from app.models.messaging import DirectMessage, ScheduledReminder
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
 from app.models.org_v11 import OrganizationDepartment, OrganizationInvitation
+from app.models.org_v24 import AssessmentCampaign, OrganizationAuditLog, OrganizationTenantConfig
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
 from app.models.platform import FeatureFlag
 from app.models.portfolio_v13 import PortfolioProfile
@@ -173,4 +174,7 @@ __all__ = [
     "TournamentDivision",
     "MatchSchedule",
     "MatchDispute",
+    "AssessmentCampaign",
+    "OrganizationTenantConfig",
+    "OrganizationAuditLog",
 ]
