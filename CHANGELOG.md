@@ -2,6 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.18.0] - Phase 18 Full-Stack Runtime Verification
+- Added `worker` Celery service (`celery -A app.workers.celery_app worker --loglevel=info`) to `docker-compose.yml` (Note: Docker CLI is not installed on the local Windows host, so Docker Compose startup remains unexecuted locally).
+- Updated `CORS_ORIGINS` in `backend/app/core/config.py` to include `http://127.0.0.1:5173` and `http://127.0.0.1:3000` alongside `localhost` origins.
+- Added accessible `htmlFor`/`id` label bindings in `frontend/src/pages/RegisterPage.tsx`.
+- Configured `frontend/playwright.config.ts` (`channel: process.env.PLAYWRIGHT_CHANNEL || "chrome"`) and expanded `frontend/e2e/questarena.spec.ts` to verify full-stack registration, Daily Check-In, Challenge Arena, Leaderboard & XP Reward Store, Tournaments, Organizations, Notifications/Direct Messages, and Billing against live FastAPI (`127.0.0.1:8000`) and Vite (`127.0.0.1:5173`) servers (2 Playwright E2E tests passing).
+
 ## [Unreleased] - Phase 17 Advanced Testing & Reliability
 - Added duplicate tournament match result guard (`409 Conflict`) in `backend/app/api/v1/tournaments.py`.
 - Added `backend/tests/test_reliability_and_failure_modes_v17.py` covering AI provider failure fallback, local sandbox timeout (`124`), Stripe webhook HMAC signature verification, XP idempotency, and duplicate match result protection (58 backend tests passing).
