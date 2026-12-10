@@ -9,9 +9,11 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.exceptions import register_exception_handlers
+from app.core.logging import configure_logging, metrics_collector, request_id_ctx
 from app.services.seed_service import ensure_seed_data
 
 settings = get_settings()
+configure_logging()
 
 OPENAPI_TAGS = [
     {"name": "System", "description": "Health and operational readiness checks"},
@@ -62,9 +64,14 @@ app.add_middleware(
 async def add_security_and_tracing_headers(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     request.state.request_id = request_id
+    token = request_id_ctx.set(request_id)
     started = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    finally:
+        request_id_ctx.reset(token)
     elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+    metrics_collector.record(request.method, request.url.path, response.status_code, elapsed_ms)
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
     response.headers["X-Content-Type-Options"] = "nosniff"

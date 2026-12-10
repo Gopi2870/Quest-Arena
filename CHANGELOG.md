@@ -2,6 +2,15 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.19.0] - Phase 19 Complete Backend Architecture
+- Added `transactional(db)` context manager in `backend/app/core/database.py` for explicit commit/rollback unit-of-work boundaries.
+- Added structured JSON logging (`StructuredJsonFormatter`, `configure_logging`, `get_logger`, `request_id_ctx`) and rolling HTTP telemetry (`MetricsCollector`) in `backend/app/core/logging.py`, integrated into `backend/app/main.py`.
+- Added typed domain event dispatcher (`EventBus`, `event_bus`, `ChallengeSubmittedEvent`, `TournamentMatchCompletedEvent`, `UserLeveledUpEvent`, `OrganizationMemberJoinedEvent`, `SubscriptionChangedEvent`) in `backend/app/core/events.py`.
+- Added `SortParams`, `apply_sorting`, and `paginate_list` in `backend/app/core/responses.py`.
+- Added generic `BaseRepository` and domain repositories (`UserRepository`, `ChallengeRepository`, `SubmissionRepository`, `TournamentRepository`, `OrganizationRepository`, `NotificationRepository`) in `backend/app/repositories/`.
+- Added `/api/v1/system/health/live`, `/api/v1/system/health/ready`, and admin-only `/api/v1/system/metrics` in `backend/app/api/v1/system_v19.py`.
+- Added `backend/tests/test_backend_architecture_v19.py` (4 new tests).
+
 ## [v2.18.0] - Phase 18 Full-Stack Runtime Verification
 - Added `worker` Celery service (`celery -A app.workers.celery_app worker --loglevel=info`) to `docker-compose.yml` (Note: Docker CLI is not installed on the local Windows host, so Docker Compose startup remains unexecuted locally).
 - Updated `CORS_ORIGINS` in `backend/app/core/config.py` to include `http://127.0.0.1:5173` and `http://127.0.0.1:3000` alongside `localhost` origins.
