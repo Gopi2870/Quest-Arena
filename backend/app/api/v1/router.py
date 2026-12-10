@@ -38,6 +38,7 @@ from app.api.v1 import (
     snippets,
     solutions,
     study_rooms,
+    system_v19,
     teams_v10,
     tournaments,
     tournaments_v9,
@@ -88,3 +89,4 @@ api_router.include_router(org_v11.router)
 api_router.include_router(billing.router)
 api_router.include_router(billing_v14.router)
 api_router.include_router(realtime.router)
+api_router.include_router(system_v19.router)
