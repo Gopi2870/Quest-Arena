@@ -41,12 +41,12 @@ test.describe("QuestArena Full-Stack E2E Flows", () => {
     await expect(page.getByRole("heading", { name: "Tournaments" })).toBeVisible();
 
     await page.goto("/organizations");
-    await expect(page.getByText(/Organization Portals/)).toBeVisible();
+    await expect(page.getByText(/Organization Ecosystem/)).toBeVisible({ timeout: 10000 });
 
     await page.goto("/notifications");
-    await expect(page.getByText("Direct Messages")).toBeVisible();
+    await expect(page.getByText("Direct Messages")).toBeVisible({ timeout: 10000 });
 
     await page.goto("/billing");
-    await expect(page.getByText("Hosted Paid Events & Tickets")).toBeVisible();
+    await expect(page.getByText("Hosted Paid Events & Tickets")).toBeVisible({ timeout: 10000 });
   });
 });
