@@ -1,13 +1,13 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user
-from app.models.challenge import Challenge, Submission, SubmissionStatus
+from app.models.challenge import Challenge, ChallengeCategory, Submission, SubmissionStatus
 from app.models.challenge_ext import ExecutionJobStatus, SubmissionExecutionJob
 from app.models.user import User, UserRole
 from app.services.coding_sandbox import LANGUAGE_REGISTRY, evaluate_coding_submission
@@ -243,3 +243,83 @@ def get_submission_diagnostics(
         if job
         else None,
     }
+
+
+@router.get("/my-stats")
+def get_my_coding_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    subs = list(
+        db.scalars(
+            select(Submission).where(
+                Submission.user_id == current_user.id,
+                Submission.category == ChallengeCategory.CODING,
+            )
+        ).all()
+    )
+    if not subs:
+        return {
+            "total_submissions": 0,
+            "passed_submissions": 0,
+            "pass_rate": 0.0,
+            "average_runtime_ms": 0.0,
+            "by_language": {},
+        }
+    sub_ids = [s.id for s in subs]
+    jobs = list(
+        db.scalars(
+            select(SubmissionExecutionJob).where(SubmissionExecutionJob.submission_id.in_(sub_ids))
+        ).all()
+    )
+    runtimes = [float(j.runtime_ms) for j in jobs if j.runtime_ms is not None]
+    by_lang: dict[str, int] = {}
+    for j in jobs:
+        by_lang[j.language] = by_lang.get(j.language, 0) + 1
+    passed = sum(1 for s in subs if s.passed)
+    return {
+        "total_submissions": len(subs),
+        "passed_submissions": passed,
+        "pass_rate": round((passed / len(subs)) * 100.0, 2),
+        "average_runtime_ms": round(sum(runtimes) / len(runtimes), 2) if runtimes else 0.0,
+        "by_language": by_lang,
+    }
+
+
+@router.get("/my-submissions")
+def list_my_coding_submissions(
+    language: str | None = Query(default=None),
+    limit: int = Query(default=25, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(Submission, Challenge.title, SubmissionExecutionJob)
+        .join(Challenge, Challenge.id == Submission.challenge_id)
+        .outerjoin(SubmissionExecutionJob, SubmissionExecutionJob.submission_id == Submission.id)
+        .where(
+            Submission.user_id == current_user.id,
+            Submission.category == ChallengeCategory.CODING,
+        )
+        .order_by(desc(Submission.submitted_at))
+        .limit(limit)
+    ).all()
+    result = []
+    for sub, ch_title, job in rows:
+        job_lang = job.language if job else None
+        if language and (job_lang or "").lower() != language.strip().lower():
+            continue
+        result.append(
+            {
+                "submission_id": sub.id,
+                "challenge_id": sub.challenge_id,
+                "challenge_title": ch_title,
+                "score": sub.score,
+                "passed": sub.passed,
+                "status": sub.status.value,
+                "language": job_lang,
+                "runtime_ms": job.runtime_ms if job else None,
+                "submitted_at": sub.submitted_at.isoformat(),
+            }
+        )
+    return result
