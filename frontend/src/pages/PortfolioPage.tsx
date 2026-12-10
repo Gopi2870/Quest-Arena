@@ -109,6 +109,14 @@ export function PortfolioPage() {
                     <div className="text-xs font-mono text-emerald-400 mt-1 flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" /> {c.verification_code}
                     </div>
+                    <a
+                      href={`${import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api/v1"}/portfolio/certificates/${c.verification_code}/printable`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-block text-xs text-indigo-400 hover:underline mt-2"
+                    >
+                      Printable Credential ↗
+                    </a>
                   </div>
                   <Badge tone="emerald">Verified</Badge>
                 </div>
