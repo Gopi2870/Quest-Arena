@@ -165,6 +165,21 @@ def register_for_challenge(
     challenge = db.get(Challenge, challenge_id)
     if not challenge:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
+    if challenge.status != ChallengeStatus.PUBLISHED:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot register for challenge in '{challenge.status.value}' status",
+        )
+    schedule = db.scalar(
+        select(AssessmentScheduleWindow).where(AssessmentScheduleWindow.challenge_id == challenge_id)
+    )
+    if schedule:
+        closes = schedule.closes_at if schedule.closes_at.tzinfo else schedule.closes_at.replace(tzinfo=UTC)
+        if datetime.now(UTC) > closes and not schedule.allow_late_submission:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Challenge registration deadline has passed",
+            )
 
     existing = db.scalar(
         select(ChallengeParticipation).where(
@@ -202,6 +217,76 @@ def list_challenge_submissions(
     return list(db.scalars(stmt.order_by(Submission.submitted_at.desc())).all())
 
 
+@router.post("/{challenge_id}/transition", response_model=ChallengeOut)
+def transition_challenge_status(
+    challenge_id: int,
+    target_status: ChallengeStatus = Query(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Organizer/Admin status transition with lifecycle validation."""
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
+    if challenge.creator_id != current_user.id and current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to transition challenge")
+
+    allowed_transitions = {
+        ChallengeStatus.DRAFT: {ChallengeStatus.PUBLISHED, ChallengeStatus.ARCHIVED},
+        ChallengeStatus.PUBLISHED: {ChallengeStatus.ARCHIVED},
+        ChallengeStatus.ARCHIVED: {ChallengeStatus.PUBLISHED} if current_user.role == UserRole.ADMIN else set(),
+    }
+    if target_status != challenge.status and target_status not in allowed_transitions.get(challenge.status, set()):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Invalid transition from '{challenge.status.value}' to '{target_status.value}'",
+        )
+    challenge.status = target_status
+    db.commit()
+    db.refresh(challenge)
+    return challenge
+
+
+@router.get("/{challenge_id}/eligibility")
+def check_challenge_eligibility(
+    challenge_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Report whether the user is eligible to submit and remaining attempts."""
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
+    attempts = (
+        db.scalar(
+            select(func.count(Submission.id)).where(
+                Submission.challenge_id == challenge_id,
+                Submission.user_id == current_user.id,
+            )
+        )
+        or 0
+    )
+    deadline_ok = True
+    schedule = db.scalar(
+        select(AssessmentScheduleWindow).where(AssessmentScheduleWindow.challenge_id == challenge_id)
+    )
+    if schedule:
+        now = datetime.now(UTC)
+        opens = schedule.opens_at if schedule.opens_at.tzinfo else schedule.opens_at.replace(tzinfo=UTC)
+        closes = schedule.closes_at if schedule.closes_at.tzinfo else schedule.closes_at.replace(tzinfo=UTC)
+        deadline_ok = opens <= now <= closes or schedule.allow_late_submission
+    eligible = challenge.status == ChallengeStatus.PUBLISHED and deadline_ok and attempts < challenge.max_attempts
+    return {
+        "challenge_id": challenge_id,
+        "status": challenge.status.value,
+        "attempts_used": int(attempts),
+        "max_attempts": challenge.max_attempts,
+        "remaining_attempts": max(0, challenge.max_attempts - int(attempts)),
+        "deadline_ok": deadline_ok,
+        "eligible": eligible,
+    }
+
+
 @router.post("/{challenge_id}/submissions", response_model=SubmissionOut, status_code=status.HTTP_201_CREATED)
 def submit_to_challenge(
     challenge_id: int,
@@ -212,6 +297,11 @@ def submit_to_challenge(
     challenge = db.get(Challenge, challenge_id)
     if not challenge:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
+    if challenge.status != ChallengeStatus.PUBLISHED:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot submit to challenge in '{challenge.status.value}' status",
+        )
 
     schedule = db.scalar(
         select(AssessmentScheduleWindow).where(AssessmentScheduleWindow.challenge_id == challenge_id)

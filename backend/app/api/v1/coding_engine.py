@@ -9,11 +9,27 @@ from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.challenge import Challenge, Submission, SubmissionStatus
 from app.models.challenge_ext import ExecutionJobStatus, SubmissionExecutionJob
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.coding_sandbox import LANGUAGE_REGISTRY, evaluate_coding_submission
+from app.services.gamification_service import award_xp
 
 router = APIRouter(prefix="/coding", tags=["Coding Execution"])
 MAX_JOB_RETRIES = 3
+
+
+def classify_execution_failure(details: dict) -> str:
+    """Classify sandbox execution diagnostics into a clear failure category."""
+    if details.get("passed"):
+        return "passed"
+    if details.get("timed_out"):
+        return "timeout"
+    cases = details.get("cases") or []
+    stderr_blob = " ".join(str(c.get("stderr") or "") for c in cases).lower()
+    if "syntaxerror" in stderr_blob or "indentationerror" in stderr_blob or "compile" in stderr_blob:
+        return "compilation_error"
+    if stderr_blob.strip():
+        return "runtime_error"
+    return "wrong_answer"
 
 
 @router.get("/languages")
@@ -66,6 +82,9 @@ def list_my_execution_jobs(
             "provider": job.provider,
             "language": job.language,
             "status": job.status.value,
+            "failure_type": classify_execution_failure(
+                {**(job.diagnostics or {}), "passed": sub.passed}
+            ),
             "runtime_ms": job.runtime_ms,
             "memory_kb": job.memory_kb,
             "retry_count": job.retry_count,
@@ -75,6 +94,35 @@ def list_my_execution_jobs(
         }
         for job, sub in rows
     ]
+
+
+@router.get("/jobs/{job_id}")
+def get_execution_job_detail(
+    job_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    job = db.get(SubmissionExecutionJob, job_id)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Execution job not found")
+    sub = db.get(Submission, job.submission_id)
+    if not sub or (sub.user_id != current_user.id and current_user.role != UserRole.ADMIN):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view this job")
+    return {
+        "id": job.id,
+        "submission_id": job.submission_id,
+        "challenge_id": sub.challenge_id,
+        "provider": job.provider,
+        "language": job.language,
+        "status": job.status.value,
+        "failure_type": classify_execution_failure({**(job.diagnostics or {}), "passed": sub.passed}),
+        "runtime_ms": job.runtime_ms,
+        "memory_kb": job.memory_kb,
+        "retry_count": job.retry_count,
+        "score": sub.score,
+        "passed": sub.passed,
+        "diagnostics": job.diagnostics,
+    }
 
 
 @router.post("/jobs/{job_id}/retry")
@@ -105,14 +153,38 @@ def retry_execution_job(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
 
     score, passed, details = evaluate_coding_submission(challenge.config, sub.payload)
+    timed_out = bool(details.get("timed_out")) or any(
+        bool(c.get("timed_out")) for c in (details.get("cases") or [])
+    )
+    failure_type = classify_execution_failure({**details, "passed": passed, "timed_out": timed_out})
     job.retry_count += 1
-    job.status = ExecutionJobStatus.COMPLETED if passed else ExecutionJobStatus.FAILED
-    job.diagnostics = details
+    if passed:
+        job.status = ExecutionJobStatus.COMPLETED
+    elif timed_out:
+        job.status = ExecutionJobStatus.TIMED_OUT
+    else:
+        job.status = ExecutionJobStatus.FAILED
+    job.diagnostics = {**details, "failure_type": failure_type}
     job.finished_at = datetime.now(UTC)
 
     sub.score = score
+    sub.passed = passed
+    sub.graded_at = datetime.now(UTC)
     sub.status = SubmissionStatus.GRADED if passed else SubmissionStatus.FAILED
-    sub.feedback = "All test cases passed!" if passed else "Retry completed with failing test cases."
+    sub.feedback = (
+        "All test cases passed!"
+        if passed
+        else f"Retry completed ({failure_type.replace('_', ' ')})."
+    )
+
+    if passed:
+        award_xp(
+            db,
+            user_id=sub.user_id,
+            amount=challenge.xp_reward,
+            reason=f"challenge_pass:{challenge.id}",
+            reference_key=f"challenge:{challenge.id}:u{sub.user_id}",
+        )
 
     db.add_all([job, sub])
     db.commit()
@@ -120,6 +192,7 @@ def retry_execution_job(
     return {
         "id": job.id,
         "status": job.status.value,
+        "failure_type": failure_type,
         "retry_count": job.retry_count,
         "score": sub.score,
         "passed": passed,

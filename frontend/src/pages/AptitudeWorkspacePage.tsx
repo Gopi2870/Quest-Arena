@@ -26,12 +26,22 @@ export function AptitudeWorkspacePage() {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [result, setResult] = useState<{ score: number; accuracy_percent: number; xp_awarded: number } | null>(null);
+  const [result, setResult] = useState<{ score: number; accuracy_percent: number; xp_earned: number } | null>(null);
+  const [recs, setRecs] = useState<Array<{ domain: string; priority: string; recommended_difficulty: string; reason: string }>>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
     void apiRequest<DomainItem[]>("/aptitude/domains").then(setDomains).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void apiRequest<{ recommendations: Array<{ domain: string; priority: string; recommended_difficulty: string; reason: string }> }>(
+      "/aptitude/recommendations/my"
+    )
+      .then((r) => setRecs(r.recommendations || []))
+      .catch(() => {});
+  }, [user, result]);
 
   const startSession = async () => {
     setError("");
@@ -52,7 +62,7 @@ export function AptitudeWorkspacePage() {
   const submitSession = async () => {
     if (!sessionId) return;
     try {
-      const res = await apiRequest<{ score: number; accuracy_percent: number; xp_awarded: number }>(
+      const res = await apiRequest<{ score: number; accuracy_percent: number; xp_earned: number }>(
         `/aptitude/practice/${sessionId}/submit`,
         {
           method: "POST",
@@ -152,7 +162,23 @@ export function AptitudeWorkspacePage() {
           <div className="flex flex-wrap gap-3 text-sm">
             <Badge tone="indigo">Score: {result.score}</Badge>
             <Badge tone="emerald">Accuracy: {result.accuracy_percent}%</Badge>
-            <Badge tone="amber">+{result.xp_awarded} XP</Badge>
+            <Badge tone="amber">+{result.xp_earned} XP</Badge>
+          </div>
+        </Card>
+      )}
+
+      {recs.length > 0 && (
+        <Card title="Personalized Practice Recommendations">
+          <div className="space-y-2 text-xs">
+            {recs.map((r) => (
+              <div key={r.domain} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <div>
+                  <span className="font-semibold uppercase text-slate-200">{r.domain}</span>
+                  <span className="text-slate-400 ml-2">{r.reason}</span>
+                </div>
+                <Badge tone={r.priority === "high" ? "rose" : "indigo"}>{r.recommended_difficulty}</Badge>
+              </div>
+            ))}
           </div>
         </Card>
       )}

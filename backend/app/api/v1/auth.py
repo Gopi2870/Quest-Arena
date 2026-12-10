@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -14,6 +14,7 @@ from app.core.security import (
     decode_token,
     get_current_user,
     hash_password,
+    is_token_revoked,
     require_roles,
     revoke_token,
     verify_password,
@@ -129,13 +130,32 @@ def login(payload: UserLoginRequest, request: Request, db: Session = Depends(get
 
 
 @router.post("/refresh", response_model=TokenResponse)
-def refresh(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+def refresh(payload: RefreshTokenRequest, request: Request, db: Session = Depends(get_db)):
     decoded = decode_token(payload.refresh_token)
     if decoded.get("type") != "refresh":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
-    user = db.get(User, int(decoded["sub"]))
+    user_id = int(decoded["sub"])
+    if is_token_revoked(db, payload.refresh_token):
+        # Reuse of a rotated/revoked refresh token indicates potential token theft:
+        # revoke all active sessions for the user and audit the security event.
+        db.execute(update(UserSession).where(UserSession.user_id == user_id).values(is_revoked=True))
+        record_audit_event(
+            db,
+            action="auth.refresh_token_reuse_detected",
+            resource_type="user",
+            resource_id=user_id,
+            user_id=user_id,
+            request=request,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token reuse detected; all sessions revoked",
+        )
+    user = db.get(User, user_id)
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
+    revoke_token(db, payload.refresh_token, user.id, reason="refresh_rotated")
     return TokenResponse(
         access_token=create_access_token(user.id, user.role.value),
         refresh_token=create_refresh_token(user.id),
