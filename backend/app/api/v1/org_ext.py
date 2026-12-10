@@ -105,6 +105,17 @@ def add_cohort_member(
     cohort = db.get(OrganizationCohort, cohort_id)
     if not cohort or cohort.organization_id != org_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cohort not found")
+    org_member = db.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id == org_id,
+            OrganizationMember.user_id == payload.user_id,
+        )
+    )
+    if not org_member:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User must be an organization member before joining a cohort",
+        )
     existing = db.scalar(
         select(CohortMember).where(CohortMember.cohort_id == cohort_id, CohortMember.user_id == payload.user_id)
     )
