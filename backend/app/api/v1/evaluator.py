@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.challenge import Challenge, ChallengeCategory, Submission, SubmissionStatus
+from app.models.design_review import DesignReview
+from app.models.design_v2 import DesignEvaluatorAssignment
 from app.models.user import User, UserRole
 from app.services.assessment_analytics import compute_challenge_analytics
 
@@ -93,3 +95,70 @@ def archive_challenge(
     db.add(ch)
     db.commit()
     return {"id": ch.id, "status": ch.status}
+
+
+@router.get("/workload")
+def get_evaluator_workload(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    completed_reviews = (
+        db.scalar(select(func.count(DesignReview.id)).where(DesignReview.reviewer_id == current_user.id)) or 0
+    )
+    avg_given = db.scalar(select(func.avg(DesignReview.total_score)).where(DesignReview.reviewer_id == current_user.id))
+    assigned_pending = (
+        db.scalar(
+            select(func.count(DesignEvaluatorAssignment.id)).where(
+                DesignEvaluatorAssignment.evaluator_id == current_user.id,
+                DesignEvaluatorAssignment.status == "assigned",
+            )
+        )
+        or 0
+    )
+    global_pending = (
+        db.scalar(
+            select(func.count(Submission.id)).where(
+                Submission.category == ChallengeCategory.DESIGN,
+                Submission.status == SubmissionStatus.PENDING,
+            )
+        )
+        or 0
+    )
+    return {
+        "evaluator_id": current_user.id,
+        "completed_reviews": int(completed_reviews),
+        "average_score_given": round(float(avg_given), 2) if avg_given is not None else 0.0,
+        "assigned_pending": int(assigned_pending),
+        "global_pending_designs": int(global_pending),
+    }
+
+
+@router.get("/calibration")
+def get_evaluator_calibration(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.role not in (UserRole.ADMIN, UserRole.REVIEWER, UserRole.ORG_ADMIN):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Evaluator or admin access required")
+    rows = db.execute(
+        select(
+            DesignReview.reviewer_id,
+            User.username,
+            func.count(DesignReview.id).label("reviews_count"),
+            func.avg(DesignReview.total_score).label("avg_score"),
+        )
+        .join(User, User.id == DesignReview.reviewer_id)
+        .group_by(DesignReview.reviewer_id, User.username)
+        .order_by(func.count(DesignReview.id).desc())
+    ).all()
+    return {
+        "reviewers": [
+            {
+                "reviewer_id": r.reviewer_id,
+                "username": r.username,
+                "reviews_count": int(r.reviews_count),
+                "average_score": round(float(r.avg_score), 2) if r.avg_score is not None else 0.0,
+            }
+            for r in rows
+        ]
+    }
