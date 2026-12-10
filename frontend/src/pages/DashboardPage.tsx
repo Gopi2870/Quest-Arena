@@ -22,10 +22,22 @@ interface RewardsSummary {
   next_checkin_xp: number;
 }
 
+interface QuestProgressItem {
+  id: number;
+  title: string;
+  cadence: string;
+  target_count: number;
+  xp_reward: number;
+  progress_count: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
 export function DashboardPage() {
   const { user, refreshUser } = useAuth();
   const [rooms, setRooms] = useState<ArenaRoomSummary[]>([]);
   const [quests, setQuests] = useState<Challenge[]>([]);
+  const [activeQuests, setActiveQuests] = useState<QuestProgressItem[]>([]);
   const [checkinMsg, setCheckinMsg] = useState("");
   const [rewards, setRewards] = useState<RewardsSummary | null>(null);
   const [referralInput, setReferralInput] = useState("");
@@ -38,7 +50,17 @@ export function DashboardPage() {
   useEffect(() => {
     if (!user) return;
     void apiRequest<RewardsSummary>("/rewards/summary").then(setRewards).catch(() => {});
+    void apiRequest<QuestProgressItem[]>("/gamification/v2/quests/my").then(setActiveQuests).catch(() => {});
   }, [user]);
+
+  const handleClaimQuest = async (questId: number) => {
+    const res = await apiRequest<{ xp_awarded: number }>(`/gamification/v2/quests/${questId}/claim`, {
+      method: "POST",
+    });
+    setCheckinMsg(`Quest completed! Claimed +${res.xp_awarded} XP.`);
+    setActiveQuests((prev) => prev.map((q) => (q.id === questId ? { ...q, claimed: true } : q)));
+    await refreshUser();
+  };
 
   const handleDailyCheckin = async () => {
     const res = await apiRequest<{ already_checked_in: boolean; xp_awarded: number }>("/rewards/daily-checkin", {
@@ -169,6 +191,36 @@ export function DashboardPage() {
           <div className="text-2xl font-bold">{rooms.length} Active</div>
         </div>
       </div>
+
+      {activeQuests.length > 0 && (
+        <div className="space-y-4">
+          <h2 className="text-xl font-bold">Daily, Weekly &amp; Seasonal Quests</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {activeQuests.map((aq) => (
+              <div key={aq.id} className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+                <div className="flex justify-between text-xs uppercase text-slate-400">
+                  <span>{aq.cadence}</span>
+                  <span className="text-amber-400 font-bold">+{aq.xp_reward} XP</span>
+                </div>
+                <div className="font-semibold text-sm">{aq.title}</div>
+                <div className="text-xs text-slate-400">
+                  Progress: {aq.progress_count}/{aq.target_count}
+                </div>
+                {aq.completed && !aq.claimed && (
+                  <button
+                    type="button"
+                    onClick={() => void handleClaimQuest(aq.id)}
+                    className="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                  >
+                    Claim +{aq.xp_reward} XP
+                  </button>
+                )}
+                {aq.claimed && <div className="text-xs text-emerald-400 font-medium">Claimed</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {quests.length > 0 && (
         <div className="space-y-3">
