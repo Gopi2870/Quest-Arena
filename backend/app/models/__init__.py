@@ -1,5 +1,6 @@
 from app.models.ai_ext import AIFeedbackRating, AIMentorMessage, LearningPath, PromptTemplate
 from app.models.ai_log import AIInteractionLog
+from app.models.ai_v21 import AIEvaluationCase, AIGeneratedDraft, AIModelConfig
 from app.models.aptitude import AptitudePracticeSession
 from app.models.audit import AuditLog
 from app.models.auth_ext import (
@@ -165,4 +166,7 @@ __all__ = [
     "RewardCatalogItem",
     "RewardRedemption",
     "RewardRule",
+    "AIGeneratedDraft",
+    "AIModelConfig",
+    "AIEvaluationCase",
 ]
