@@ -41,6 +41,7 @@ from app.api.v1 import (
     portfolio_v13,
     question_bank,
     quests_v37,
+    quiz_sessions_pr14,
     realtime,
     rewards,
     seasons,
@@ -72,6 +73,7 @@ api_router.include_router(bi_v38.router)
 api_router.include_router(webhooks.router)
 api_router.include_router(matchmaking.router)
 api_router.include_router(question_bank.router)
+api_router.include_router(quiz_sessions_pr14.router)
 api_router.include_router(aptitude.router)
 api_router.include_router(seasons.router)
 api_router.include_router(solutions.router)

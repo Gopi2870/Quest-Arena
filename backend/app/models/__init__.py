@@ -57,6 +57,7 @@ from app.models.portfolio_v13 import PortfolioProfile
 from app.models.promo import PromoCode
 from app.models.question_bank import QuestionBankItem
 from app.models.quests_v37 import QuestDefinition, UserQuestProgress
+from app.models.quiz_session_pr14 import QuizSession
 from app.models.rewards import DailyCheckIn, ReferralInvite
 from app.models.rewards_v2 import RewardCatalogItem, RewardRedemption, RewardRule
 from app.models.season import Season, SeasonStanding
@@ -188,4 +189,5 @@ __all__ = [
     "DesignRubricTemplate",
     "AssessmentScheduleWindow",
     "AIUsageQuota",
+    "QuizSession",
 ]
