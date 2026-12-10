@@ -2,6 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.27.0] - Phase 27 Performance & Scalability
+- Added Alembic migration `0035_perf_indexes_v27` introducing 5 composite/ranking indexes on `submissions`, `notifications`, `xp_transactions`, and `users`.
+- Added thread-safe `TTLCache` and `cache_aside` helper with hit/miss telemetry in `backend/app/core/cache.py`.
+- Added route-level `React.lazy` + `Suspense` code splitting in `frontend/src/App.tsx` reducing main bundle size.
+- Added `backend/tests/test_performance_v27.py` benchmarking cache hits and indexed leaderboard queries (75 backend tests).
+
 ## [v2.26.0] - Phase 26 Security & Abuse Prevention
 - Added upload validation (`validate_upload_metadata`), SSRF URL guard (`validate_safe_external_url`), and secret pattern scanner (`scan_text_for_secrets`) in `backend/app/core/security_audit.py`.
 - Added `/api/v1/security/v2/validate-upload`, `/validate-webhook-url`, and admin-only `/posture` in `backend/app/api/v1/security_v26.py`.
