@@ -2,6 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.22.0] - Phase 22 Advanced Coding & Assessment Engines
+- Added multi-language sandbox profile registry (`python`, `javascript`, `typescript`, `cpp`, `java`, `go`, `rust`) and pre-flight static safety check (`scan_submission_safety`) in `backend/app/services/sandbox_registry.py`.
+- Added 4-token shingle Jaccard plagiarism/similarity detector (`compute_code_similarity`, `check_challenge_similarity`) in `backend/app/services/plagiarism_service.py`.
+- Added `/api/v1/assessments/v2/languages`, `/safety-check`, `/submissions/{id}/similarity`, `/quiz/{challenge_id}/item-analysis`, and `/evaluators/performance` in `backend/app/api/v1/assessments_v22.py`.
+- Added `backend/tests/test_assessments_v22.py` (66 backend tests).
+
 ## [v2.21.0] - Phase 21 Advanced AI Engine
 - Added `AIGeneratedDraft`, `AIModelConfig`, and `AIEvaluationCase` models in `backend/app/models/ai_v21.py` and migration `0032_ai_engine_v21`.
 - Added prompt-injection sanitization (`sanitize_prompt_input`), structured draft generation & automated quality scoring (`generate_structured_draft`, `validate_generated_draft`), provider health checks (`get_provider_health`), and benchmark evaluation runner (`run_evaluation_suite`) in `backend/app/services/ai_governance.py`.
