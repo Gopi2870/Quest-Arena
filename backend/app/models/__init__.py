@@ -42,6 +42,7 @@ from app.models.design_v2 import (
     DesignSubmissionAsset,
 )
 from app.models.gamification import Badge, UserBadge, XPTransaction
+from app.models.idempotency import BackgroundJob, IdempotencyRecord, RevokedToken
 from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerRating
 from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
 from app.models.messaging import DirectMessage, ScheduledReminder
@@ -177,4 +178,7 @@ __all__ = [
     "AssessmentCampaign",
     "OrganizationTenantConfig",
     "OrganizationAuditLog",
+    "IdempotencyRecord",
+    "BackgroundJob",
+    "RevokedToken",
 ]

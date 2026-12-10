@@ -2,6 +2,12 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.31.0] - Phase 31 Deep Backend Engineering
+- Added `IdempotencyRecord`, `BackgroundJob`, and `RevokedToken` models in `backend/app/models/idempotency.py` and migration `0036_deep_backend_v31`.
+- Added atomic request idempotency helper (`check_or_store_idempotency`) in `backend/app/core/idempotency.py` with payload-mismatch conflict detection.
+- Added durable background job queue with exponential backoff retries and dead-letter handling in `backend/app/services/job_runner.py` and `/api/v1/jobs/*` in `backend/app/api/v1/jobs_v31.py`.
+- Added `backend/tests/test_deep_backend_v31.py` (75 backend tests).
+
 ## [v2.30.0] - Phase 30 Product Audit & Documentation Expansion
 - Audited all 13 product domains in `docs/PRODUCT_AUDIT_MATRIX.md` against actual backend, frontend, database, and test implementations.
 - Added `docs/DEPLOYMENT.md` (documenting local Windows/Linux non-Docker setup, Docker Desktop + WSL2 requirements, and production hardening) and `docs/CONTRIBUTING.md`.
