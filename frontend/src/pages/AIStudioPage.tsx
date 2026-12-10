@@ -43,6 +43,7 @@ export function AIStudioPage() {
   } | null>(null);
   const [usageAnalytics, setUsageAnalytics] = useState<{ total_requests: number } | null>(null);
   const [providerHealth, setProviderHealth] = useState<{ overall_status: string } | null>(null);
+  const [quota, setQuota] = useState<{ remaining: number; daily_limit: number } | null>(null);
   const [draftTopic, setDraftTopic] = useState("Graph Algorithms");
   const [draftType, setDraftType] = useState<"coding" | "quiz" | "aptitude">("coding");
   const [drafts, setDrafts] = useState<Array<{ id: number; title: string; quality_score: number; status: string }>>([]);
@@ -57,6 +58,7 @@ export function AIStudioPage() {
     void apiRequest<LearningPathItem[]>("/ai/learning-paths").then(setPaths).catch(() => {});
     void apiRequest<{ total_requests: number }>("/ai/usage/analytics").then(setUsageAnalytics).catch(() => {});
     void apiRequest<{ overall_status: string }>("/ai/v2/providers/health").then(setProviderHealth).catch(() => {});
+    void apiRequest<{ remaining: number; daily_limit: number }>("/ai/v3/quota/my").then(setQuota).catch(() => {});
     void apiRequest<Array<{ id: number; title: string; quality_score: number; status: string }>>("/ai/v2/drafts")
       .then(setDrafts)
       .catch(() => {});
@@ -110,6 +112,14 @@ export function AIStudioPage() {
       }
     );
     setDrafts((prev) => [created, ...prev]);
+  };
+
+  const reviewDraft = async (id: number, decision: "approved" | "rejected") => {
+    const updated = await apiRequest<{ id: number; status: string }>(`/ai/v2/drafts/${id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision, review_notes: `Reviewed in AI Studio (${decision})` }),
+    });
+    setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, status: updated.status } : d)));
   };
 
   if (!user) {
@@ -241,6 +251,7 @@ export function AIStudioPage() {
             actions={
               <div className="flex items-center gap-2">
                 {providerHealth && <Badge tone="emerald">AI: {providerHealth.overall_status}</Badge>}
+                {quota && <Badge tone="amber">Quota: {quota.remaining}/{quota.daily_limit}</Badge>}
                 {usageAnalytics && <Badge tone="indigo">{usageAnalytics.total_requests} AI requests</Badge>}
               </div>
             }
@@ -298,6 +309,16 @@ export function AIStudioPage() {
                   <div className="flex items-center gap-2">
                     <Badge tone="indigo">Quality {d.quality_score}</Badge>
                     <Badge tone={d.status === "approved" ? "emerald" : "slate"}>{d.status}</Badge>
+                    {d.status === "pending_review" && ["admin", "org_admin", "reviewer"].includes(user.role) && (
+                      <>
+                        <Button size="sm" onClick={() => void reviewDraft(d.id, "approved")}>
+                          Approve
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => void reviewDraft(d.id, "rejected")}>
+                          Reject
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}

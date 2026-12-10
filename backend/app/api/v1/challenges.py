@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
+from app.models.assessment_v34 import AssessmentScheduleWindow
 from app.models.challenge import (
     Challenge,
     ChallengeCategory,
@@ -211,6 +212,24 @@ def submit_to_challenge(
     challenge = db.get(Challenge, challenge_id)
     if not challenge:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Challenge not found")
+
+    schedule = db.scalar(
+        select(AssessmentScheduleWindow).where(AssessmentScheduleWindow.challenge_id == challenge_id)
+    )
+    if schedule:
+        now = datetime.now(UTC)
+        opens = schedule.opens_at if schedule.opens_at.tzinfo else schedule.opens_at.replace(tzinfo=UTC)
+        closes = schedule.closes_at if schedule.closes_at.tzinfo else schedule.closes_at.replace(tzinfo=UTC)
+        if now < opens:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Assessment window has not opened yet",
+            )
+        if now > closes and not schedule.allow_late_submission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Assessment submission window has closed",
+            )
 
     attempts = db.scalar(
         select(func.count(Submission.id)).where(

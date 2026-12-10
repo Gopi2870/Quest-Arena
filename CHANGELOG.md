@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.40.0] - 10-PR Batch #1 (PRs #1-#10)
+- **PR #1**: Enforced `RevokedToken` blocklist in `get_current_user` and added `POST /api/v1/auth/logout`.
+- **PR #2**: Added live unread notification count badge and `/aptitude` nav link in `frontend/src/components/Layout.tsx`.
+- **PR #3**: Enforced `AssessmentScheduleWindow` open/close bounds on challenge submissions in `backend/app/api/v1/challenges.py`.
+- **PR #4**: Added AI daily quota badge and draft Approve/Reject controls in `frontend/src/pages/AIStudioPage.tsx`.
+- **PR #5**: Connected Assessment Campaigns and Audit Logs in `frontend/src/pages/OrganizationsPage.tsx`.
+- **PR #6**: Added Daily/Weekly/Seasonal Quests tracker and XP claim button in `frontend/src/pages/DashboardPage.tsx`.
+- **PR #7**: Added Skill Divisions and Match Dispute submission form in `frontend/src/pages/TournamentsPage.tsx`.
+- **PR #8**: Added Code Similarity scanner and Rubric Templates panel in `frontend/src/pages/EvaluatorWorkspacePage.tsx`.
+- **PR #9**: Added Subscription Revenue and Organization Comparison BI panels in `frontend/src/pages/AdminDashboardPage.tsx`.
+- **PR #10**: Synced `docs/API.md` and `docs/SECURITY.md` with all v2/v3 endpoints and token revocation architecture.
+
 ## [v2.38.0] - Phase 38 & 41 Business Intelligence & Testing Expansion
 - Added subscription & event ticket revenue intelligence, cross-organization comparison, and user skill progression endpoints (`/api/v1/analytics/v3/*`) in `backend/app/services/bi_v38.py` and `backend/app/api/v1/bi_v38.py`.
 - Added `backend/tests/test_bi_v38.py` (79 backend tests).

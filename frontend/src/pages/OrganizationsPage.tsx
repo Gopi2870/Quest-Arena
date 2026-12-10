@@ -56,6 +56,9 @@ export function OrganizationsPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [orgLeaderboard, setOrgLeaderboard] = useState<OrgLeaderboardRow[]>([]);
+  const [campaigns, setCampaigns] = useState<Array<{ id: number; title: string; status: string }>>([]);
+  const [auditLogs, setAuditLogs] = useState<Array<{ id: number; action: string; created_at: string }>>([]);
+  const [campaignTitle, setCampaignTitle] = useState("");
   const [deptName, setDeptName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [name, setName] = useState("");
@@ -78,13 +81,15 @@ export function OrganizationsPage() {
 
   const selectOrg = async (org: Organization) => {
     setSelectedOrg(org);
-    const [an, chs, coh, anns, depts, lb] = await Promise.all([
+    const [an, chs, coh, anns, depts, lb, camps, logs] = await Promise.all([
       apiRequest<OrgAnalytics>(`/organizations/${org.id}/analytics`),
       apiRequest<Array<{ id: number; title: string; category: string }>>(`/organizations/${org.id}/challenges`),
       apiRequest<Cohort[]>(`/organizations/${org.id}/cohorts`),
       apiRequest<Announcement[]>(`/organizations/${org.id}/announcements`),
       apiRequest<Department[]>(`/organizations/${org.id}/departments`).catch(() => []),
       apiRequest<OrgLeaderboardRow[]>(`/organizations/${org.id}/leaderboard`).catch(() => []),
+      apiRequest<Array<{ id: number; title: string; status: string }>>(`/organizations/v2/${org.id}/campaigns`).catch(() => []),
+      apiRequest<Array<{ id: number; action: string; created_at: string }>>(`/organizations/v2/${org.id}/audit-logs`).catch(() => []),
     ]);
     setAnalytics(an);
     setOrgChallenges(chs);
@@ -92,6 +97,8 @@ export function OrganizationsPage() {
     setAnnouncements(anns);
     setDepartments(depts);
     setOrgLeaderboard(lb);
+    setCampaigns(camps);
+    setAuditLogs(logs);
   };
 
   const handleCreateDepartment = async (e: React.FormEvent) => {
@@ -114,6 +121,17 @@ export function OrganizationsPage() {
     });
     setInviteEmail("");
     setMessage(`Invitation token issued: ${res.token}`);
+  };
+
+  const handleCreateCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrg || !campaignTitle.trim()) return;
+    await apiRequest(`/organizations/v2/${selectedOrg.id}/campaigns`, {
+      method: "POST",
+      body: JSON.stringify({ title: campaignTitle.trim(), challenge_ids: [] }),
+    });
+    setCampaignTitle("");
+    await selectOrg(selectedOrg);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -385,6 +403,38 @@ export function OrganizationsPage() {
                 <div key={row.user_id} className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-xs">
                   <span>#{row.rank} {row.username} ({row.org_role})</span>
                   <span className="font-bold text-indigo-300">{row.xp} XP</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-800">
+            <div className="space-y-3">
+              <h3 className="font-semibold text-sm">Assessment Campaigns ({campaigns.length})</h3>
+              <form onSubmit={handleCreateCampaign} className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Campaign title..."
+                  value={campaignTitle}
+                  onChange={(e) => setCampaignTitle(e.target.value)}
+                  className="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+                />
+                <Button type="submit" size="sm">Launch Campaign</Button>
+              </form>
+              {campaigns.map((c) => (
+                <div key={c.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+                  <span className="font-semibold">{c.title}</span>
+                  <span className="uppercase text-emerald-400">{c.status}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="font-semibold text-sm">Organization Audit Logs ({auditLogs.length})</h3>
+              {auditLogs.slice(0, 5).map((log) => (
+                <div key={log.id} className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+                  <span className="font-mono text-slate-200">{log.action}</span>
+                  <span className="text-slate-500">{new Date(log.created_at).toLocaleDateString()}</span>
                 </div>
               ))}
             </div>

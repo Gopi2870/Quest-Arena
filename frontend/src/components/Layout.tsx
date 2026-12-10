@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import { apiRequest } from "../api/client";
 import {
   Trophy,
   Swords,
@@ -31,6 +33,7 @@ const navItems = [
   { to: "/", label: "Command Deck", icon: LayoutDashboard },
   { to: "/arena", label: "Live Arena", icon: Radio, live: true },
   { to: "/challenges", label: "Quests", icon: Swords },
+  { to: "/aptitude", label: "Aptitude", icon: Sparkles },
   { to: "/question-bank", label: "Question Bank", icon: BookOpen },
   { to: "/organizer", label: "Organizer", icon: FolderKanban },
   { to: "/evaluator", label: "Evaluator", icon: ClipboardCheck },
@@ -55,7 +58,18 @@ const navItems = [
 export function Layout() {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const [unreadCount, setUnreadCount] = useState(0);
   const xpProgress = user ? Math.min(100, Math.round(((user.xp % 500) / 500) * 100)) : 0;
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0);
+      return;
+    }
+    apiRequest<Array<{ is_read: boolean }>>("/notifications")
+      .then((items) => setUnreadCount(items.filter((n) => !n.is_read).length))
+      .catch(() => {});
+  }, [user, location.pathname]);
 
   return (
     <div className="min-h-screen flex bg-slate-950 text-slate-100">
@@ -97,6 +111,14 @@ export function Layout() {
                 {live && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">
                     LIVE
+                  </span>
+                )}
+                {to === "/notifications" && unreadCount > 0 && (
+                  <span
+                    aria-label={`${unreadCount} unread notifications`}
+                    className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500 text-white font-bold"
+                  >
+                    {unreadCount}
                   </span>
                 )}
               </Link>

@@ -55,11 +55,20 @@ export function AdminDashboardPage() {
   const [posture, setPosture] = useState<SecurityPosture | null>(null);
   const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
   const [deadLetterCount, setDeadLetterCount] = useState<number>(0);
+  const [biRevenue, setBiRevenue] = useState<{
+    active_subscriptions: number;
+    invoice_revenue_cents: number;
+    ticket_revenue_cents: number;
+    total_revenue_cents: number;
+  } | null>(null);
+  const [orgComparison, setOrgComparison] = useState<
+    Array<{ organization_id: number; name: string; member_count: number; total_member_xp: number }>
+  >([]);
   const [error, setError] = useState("");
 
   const load = async () => {
     try {
-      const [m, f, sec, health, pos, tel, dlq] = await Promise.all([
+      const [m, f, sec, health, pos, tel, dlq, rev, orgs] = await Promise.all([
         apiRequest<Metrics>("/admin/metrics"),
         apiRequest<Flag[]>("/admin/feature-flags"),
         apiRequest<SecurityEventsPayload>("/admin/security/events").catch(() => null),
@@ -67,6 +76,20 @@ export function AdminDashboardPage() {
         apiRequest<SecurityPosture>("/security/v2/posture").catch(() => null),
         apiRequest<SystemTelemetry>("/system/metrics").catch(() => null),
         apiRequest<Array<{ id: number }>>("/jobs/admin/dead-letter").catch(() => []),
+        apiRequest<{
+          active_subscriptions: number;
+          invoice_revenue_cents: number;
+          ticket_revenue_cents: number;
+          total_revenue_cents: number;
+        }>("/analytics/v3/revenue").catch(() => null),
+        apiRequest<{
+          organizations: Array<{
+            organization_id: number;
+            name: string;
+            member_count: number;
+            total_member_xp: number;
+          }>;
+        }>("/analytics/v3/organizations/comparison").catch(() => ({ organizations: [] })),
       ]);
       setMetrics(m);
       setFlags(f);
@@ -75,6 +98,8 @@ export function AdminDashboardPage() {
       setPosture(pos);
       setTelemetry(tel);
       setDeadLetterCount(dlq.length);
+      setBiRevenue(rev);
+      setOrgComparison(orgs.organizations || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Admin access required");
     }
@@ -220,6 +245,46 @@ export function AdminDashboardPage() {
                 <div className="text-slate-400">Error Rate</div>
                 <div className="font-bold text-indigo-300">{(telemetry.error_rate * 100).toFixed(2)}%</div>
               </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {(biRevenue || orgComparison.length > 0) && (
+        <Card title="Business Intelligence & Organization Benchmarks">
+          {biRevenue && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs mb-4">
+              <div className="p-2.5 rounded bg-slate-950 border border-slate-800">
+                <div className="text-slate-400">Active Subs</div>
+                <div className="font-bold text-slate-100">{biRevenue.active_subscriptions}</div>
+              </div>
+              <div className="p-2.5 rounded bg-slate-950 border border-slate-800">
+                <div className="text-slate-400">Invoices</div>
+                <div className="font-bold text-emerald-400">${(biRevenue.invoice_revenue_cents / 100).toFixed(2)}</div>
+              </div>
+              <div className="p-2.5 rounded bg-slate-950 border border-slate-800">
+                <div className="text-slate-400">Event Tickets</div>
+                <div className="font-bold text-indigo-300">${(biRevenue.ticket_revenue_cents / 100).toFixed(2)}</div>
+              </div>
+              <div className="p-2.5 rounded bg-slate-950 border border-slate-800">
+                <div className="text-slate-400">Total Revenue</div>
+                <div className="font-bold text-amber-400">${(biRevenue.total_revenue_cents / 100).toFixed(2)}</div>
+              </div>
+            </div>
+          )}
+          {orgComparison.length > 0 && (
+            <div className="space-y-1.5 text-xs">
+              {orgComparison.slice(0, 5).map((org) => (
+                <div
+                  key={org.organization_id}
+                  className="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800"
+                >
+                  <span className="font-medium text-slate-200">
+                    {org.name} ({org.member_count} members)
+                  </span>
+                  <span className="font-bold text-indigo-300">{org.total_member_xp} XP</span>
+                </div>
+              ))}
             </div>
           )}
         </Card>
