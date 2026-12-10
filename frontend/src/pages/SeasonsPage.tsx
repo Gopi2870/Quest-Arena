@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Crown, Flame } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { DataTable } from "../components/ui/DataTable";
+import { useAuth } from "../context/AuthContext";
 
 interface Season {
   id: number;
@@ -23,9 +26,11 @@ interface SeasonStanding {
 }
 
 export function SeasonsPage() {
+  const { user, refreshUser } = useAuth();
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [selected, setSelected] = useState<Season | null>(null);
   const [standings, setStandings] = useState<SeasonStanding[]>([]);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     void apiRequest<Season[]>("/seasons")
@@ -69,9 +74,35 @@ export function SeasonsPage() {
         ))}
       </div>
 
+      {notice && <Alert tone="success">{notice}</Alert>}
+
       {selected && (
         <div className="space-y-3">
-          <h2 className="font-semibold text-lg">{selected.name} — Standings</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold text-lg">{selected.name} — Standings</h2>
+            {user && !selected.is_active && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  void apiRequest<{ reward_xp: number; awarded: boolean; rank_tier: string }>(
+                    `/seasons/${selected.id}/claim-reward`,
+                    { method: "POST" }
+                  )
+                    .then((res) => {
+                      setNotice(
+                        res.awarded
+                          ? `Claimed +${res.reward_xp} XP for ${res.rank_tier} tier!`
+                          : `Already claimed ${res.rank_tier} season reward.`
+                      );
+                      void refreshUser();
+                    })
+                    .catch((err: Error) => setNotice(err.message));
+                }}
+              >
+                Claim Season Reward
+              </Button>
+            )}
+          </div>
           <DataTable
             columns={[
               { key: "rank", header: "Rank", render: (r: SeasonStanding) => <span className="font-bold text-amber-400">#{r.rank}</span> },
