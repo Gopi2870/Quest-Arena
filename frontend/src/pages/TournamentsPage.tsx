@@ -58,10 +58,19 @@ export function TournamentsPage() {
   const [xpPrize, setXpPrize] = useState(500);
   const [teamIdInput, setTeamIdInput] = useState("");
   const [message, setMessage] = useState("");
+  const [matchHistory, setMatchHistory] = useState<
+    Array<{ match_id: number; tournament_id: number; round_number: number; winner_team_id: number | null }>
+  >([]);
 
   const load = async () => {
-    const data = await apiRequest<Tournament[]>("/tournaments");
+    const [data, history] = await Promise.all([
+      apiRequest<Tournament[]>("/tournaments"),
+      apiRequest<Array<{ match_id: number; tournament_id: number; round_number: number; winner_team_id: number | null }>>(
+        "/tournaments/v2/matches/history"
+      ).catch(() => []),
+    ]);
     setTournaments(data);
+    setMatchHistory(history);
   };
 
   useEffect(() => {
@@ -283,6 +292,29 @@ export function TournamentsPage() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {matchHistory.length > 0 && (
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">
+            Recent Completed Matches
+          </h2>
+          <div className="grid md:grid-cols-2 gap-2 text-xs">
+            {matchHistory.slice(0, 6).map((m) => (
+              <div
+                key={m.match_id}
+                className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800"
+              >
+                <span>
+                  Tournament #{m.tournament_id} · Round {m.round_number} (Match #{m.match_id})
+                </span>
+                <span className="font-semibold text-emerald-400">
+                  {m.winner_team_id ? `Winner Team #${m.winner_team_id}` : "Completed"}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
