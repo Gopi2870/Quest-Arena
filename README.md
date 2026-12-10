@@ -7,21 +7,22 @@
 - **Authentication & RBAC**: JWT access & refresh tokens, bcrypt password hashing, role-based access (`user`, `reviewer`, `org_admin`, `admin`).
 - **4-Category Challenge Engine**: Create, discover, filter, enroll, and submit to **Coding**, **Quiz**, **Aptitude**, and **Design** challenges.
 - **Assessment Engines**:
-  - **Coding Sandbox**: Pluggable execution providers (`local` isolated Python subprocess, `mock` test adapter, `piston`, `judge0`).
-  - **Quiz & Aptitude Auto-Grader**: Timed assessments supporting single-choice, multi-select, numeric answers, and negative marking.
-  - **Design Evaluation Engine**: Rubric-based reviewer scoring with aggregated scores and feedback.
-- **Gamification System**: Idempotent XP transaction engine (preventing duplicate XP awards), automatic leveling, streaks, unlockable badges, and live leaderboards.
-- **Teams & Tournament Engine**: Invite-code teams, single-elimination & round-robin bracket generation, match reporting, and automated XP prize distribution.
-- **AI Intelligence Studio**: Pluggable provider (`heuristic`, `openai`, `gemini`) for personalized challenge recommendations, AI coaching feedback, and quiz generation.
-- **Organization Ecosystem**: Verified organizations, invite-only memberships, private challenges, and real-time organization analytics.
-- **Business & Subscriptions**: Starter/Pro/Enterprise tiers, checkout & invoice history, and configurable billing provider (`mock`, `stripe`).
+  - **Coding Sandbox**: Pluggable execution providers (`local` isolated Python subprocess, `mock` test adapter, `piston`, `judge0`) with multi-language resource limits (`python`, `javascript`, `typescript`, `cpp`, `java`, `go`, `rust`), pre-flight safety checks, and 4-token shingle code similarity detection.
+  - **Quiz & Aptitude Auto-Grader**: Timed assessments supporting single-choice, multi-select, numeric answers, negative marking, and per-question item analysis.
+  - **Design Evaluation Engine**: Rubric-based reviewer scoring, asset versions, revision requests, and evaluator throughput metrics.
+- **Gamification System**: Idempotent XP transaction engine, automatic leveling, streaks, daily check-ins, referrals, reward catalog, and live leaderboards.
+- **Teams & Tournament Engine**: Invite-code teams, join requests, single-elimination & round-robin brackets, skill-tiered divisions, match scheduling, dispute resolution, and automated XP prize distribution.
+- **AI Intelligence Studio**: Pluggable provider (`heuristic`, `openai`, `gemini`) with prompt-injection sanitization, AI challenge/quiz draft generation & organizer approval workflow, model cost governance, evaluation benchmarks, and graceful offline fallback.
+- **Organization Ecosystem**: Verified organizations, departments, cohorts, bulk onboarding, assessment campaigns, tenant configuration, tenant-isolated audit logs, and CSV exports.
+- **Business & Subscriptions**: Starter/Pro/Enterprise tiers, entitlement enforcement, hosted paid events & tickets, checkout & invoice history, and webhook HMAC verification.
+- **Observability & Security**: Structured JSON logging with `X-Request-ID`, rolling route metrics (`/api/v1/system/metrics`), liveness/readiness probes (`/api/v1/system/health/live|ready`), TTL cache layer, upload allowlists, and SSRF guards.
 
 ## Repository Structure
 
 ```text
 Quest-Arena/
 ├── backend/
-│   ├── alembic/                # Database migrations (0001 -> 0008)
+│   ├── alembic/                # Database migrations (0001 -> 0035)
 │   ├── app/
 │   │   ├── api/v1/             # Modular FastAPI routers
 │   │   ├── core/               # Config, DB session, JWT & RBAC security
@@ -87,8 +88,9 @@ cd backend
 pytest -v
 ruff check app tests
 
-# Frontend tests & production build
+# Frontend tests, production build, & E2E (Playwright)
 cd frontend
 npm test
 npm run build
+.\node_modules\.bin\playwright.cmd test   # With backend :8000 and Vite :5173 running
 ```
