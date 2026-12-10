@@ -44,6 +44,10 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Docker / Uploads
+# Docker / Uploads / E2E Artifacts
 uploads/
 tmp/
+test-results/
+frontend/test-results/
+playwright-report/
+frontend/playwright-report/
