@@ -76,6 +76,11 @@ def redeem_referral(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot redeem your own referral code")
     if invite.redeemed_by_user_id is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Referral code already redeemed")
+    already_referred = db.scalar(
+        select(ReferralInvite).where(ReferralInvite.redeemed_by_user_id == current_user.id)
+    )
+    if already_referred:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You have already redeemed a referral code")
 
     invite.redeemed_by_user_id = current_user.id
     db.add(invite)
@@ -139,3 +144,41 @@ def rewards_summary(current_user: User = Depends(get_current_user), db: Session 
         "active_referral_code": active_invite.referral_code if active_invite else None,
         "next_checkin_xp": min(100, 25 + current_user.streak_days * 5),
     }
+
+
+@router.get("/checkins/history")
+def get_checkin_history(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = list(
+        db.scalars(
+            select(DailyCheckIn)
+            .where(DailyCheckIn.user_id == current_user.id)
+            .order_by(DailyCheckIn.checkin_date.desc())
+            .limit(30)
+        ).all()
+    )
+    return [{"checkin_date": r.checkin_date, "xp_awarded": r.xp_awarded} for r in rows]
+
+
+@router.get("/referrals/leaderboard")
+def get_referral_leaderboard(db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(
+            User.username,
+            func.count(ReferralInvite.id).label("redeemed_count"),
+            func.coalesce(func.sum(ReferralInvite.bonus_xp), 0).label("total_referral_xp"),
+        )
+        .join(User, User.id == ReferralInvite.referrer_id)
+        .where(ReferralInvite.redeemed_by_user_id.is_not(None))
+        .group_by(User.id, User.username)
+        .order_by(func.count(ReferralInvite.id).desc())
+        .limit(20)
+    ).all()
+    return [
+        {
+            "rank": idx,
+            "username": r.username,
+            "redeemed_count": int(r.redeemed_count),
+            "total_referral_xp": int(r.total_referral_xp),
+        }
+        for idx, r in enumerate(rows, start=1)
+    ]
