@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -11,19 +12,29 @@ import { ChallengeDetailPage } from "./pages/ChallengeDetailPage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { TeamsPage } from "./pages/TeamsPage";
 import { TournamentsPage } from "./pages/TournamentsPage";
-import { AIStudioPage } from "./pages/AIStudioPage";
-import { OrganizationsPage } from "./pages/OrganizationsPage";
-import { BillingPage } from "./pages/BillingPage";
 import { LiveArenaPage } from "./pages/LiveArenaPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { UserProfilePage } from "./pages/UserProfilePage";
-import { EvaluatorWorkspacePage } from "./pages/EvaluatorWorkspacePage";
-import { OrganizerDashboardPage } from "./pages/OrganizerDashboardPage";
-import { PortfolioPage } from "./pages/PortfolioPage";
-import { AdminDashboardPage } from "./pages/AdminDashboardPage";
-import { AnalyticsPage } from "./pages/AnalyticsPage";
-import { DeveloperPortalPage } from "./pages/DeveloperPortalPage";
+const AIStudioPage = lazy(() => import("./pages/AIStudioPage").then((m) => ({ default: m.AIStudioPage })));
+const OrganizationsPage = lazy(() =>
+  import("./pages/OrganizationsPage").then((m) => ({ default: m.OrganizationsPage }))
+);
+const BillingPage = lazy(() => import("./pages/BillingPage").then((m) => ({ default: m.BillingPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const EvaluatorWorkspacePage = lazy(() =>
+  import("./pages/EvaluatorWorkspacePage").then((m) => ({ default: m.EvaluatorWorkspacePage }))
+);
+const OrganizerDashboardPage = lazy(() =>
+  import("./pages/OrganizerDashboardPage").then((m) => ({ default: m.OrganizerDashboardPage }))
+);
+const PortfolioPage = lazy(() => import("./pages/PortfolioPage").then((m) => ({ default: m.PortfolioPage })));
+const AdminDashboardPage = lazy(() =>
+  import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage }))
+);
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const DeveloperPortalPage = lazy(() =>
+  import("./pages/DeveloperPortalPage").then((m) => ({ default: m.DeveloperPortalPage }))
+);
 import { LandingPage } from "./pages/LandingPage";
 import { QuestionBankPage } from "./pages/QuestionBankPage";
 import { SeasonsPage } from "./pages/SeasonsPage";
@@ -39,7 +50,8 @@ export function App() {
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter>
-            <Routes>
+            <Suspense fallback={<div className="p-8 text-sm text-slate-400">Loading workspace...</div>}>
+              <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/welcome" element={<LandingPage />} />
@@ -127,6 +139,7 @@ export function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
+            </Suspense>
       </BrowserRouter>
         </AuthProvider>
       </ToastProvider>
