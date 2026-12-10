@@ -1,3 +1,4 @@
+import random
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -83,6 +84,42 @@ def get_question_bank_stats(db: Session = Depends(get_db)):
         "by_category": {k: int(v) for k, v in by_category.items()},
         "by_difficulty": {k: int(v) for k, v in by_difficulty.items()},
     }
+
+
+@router.get("/random-set", response_model=list[QuestionOut])
+def get_random_question_set(
+    count: int = Query(default=5, ge=1, le=30),
+    category: str | None = None,
+    difficulty: str | None = None,
+    topic: str | None = None,
+    db: Session = Depends(get_db),
+):
+    stmt = select(QuestionBankItem)
+    if category:
+        stmt = stmt.where(QuestionBankItem.category == category)
+    if difficulty:
+        stmt = stmt.where(QuestionBankItem.difficulty == difficulty)
+    if topic:
+        stmt = stmt.where(QuestionBankItem.topic.ilike(f"%{topic.strip()}%"))
+    pool = list(db.scalars(stmt).all())
+    if len(pool) <= count:
+        random.shuffle(pool)
+        return pool
+    return random.sample(pool, count)
+
+
+@router.get("/my", response_model=list[QuestionOut])
+def list_my_questions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return list(
+        db.scalars(
+            select(QuestionBankItem)
+            .where(QuestionBankItem.author_id == current_user.id)
+            .order_by(QuestionBankItem.created_at.desc())
+        ).all()
+    )
 
 
 @router.post("/bulk-import", status_code=status.HTTP_201_CREATED)
