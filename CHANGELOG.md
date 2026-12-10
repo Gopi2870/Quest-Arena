@@ -2,6 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.20.0] - Phase 20 Complete Frontend Experience
+- Upgraded `frontend/src/api/client.ts` with typed `ApiError`, automatic single-flight `401` refresh-token rotation + retry, and TTL GET caching (`getCachedRequest`, `invalidateCachePrefix`).
+- Added global accessible `ToastProvider` and `useToast()` hook in `frontend/src/context/ToastContext.tsx`.
+- Added reusable `useApiQuery` and `useDebounce` hooks in `frontend/src/hooks/useApiQuery.ts`.
+- Added accessible `Modal` (`frontend/src/components/ui/Modal.tsx`), `Pagination` (`frontend/src/components/ui/Pagination.tsx`), role-aware `ProtectedRoute` (`allowedRoles` in `frontend/src/components/ProtectedRoute.tsx`), and `NotFoundPage` (`frontend/src/pages/NotFoundPage.tsx`) wrapped in `ErrorBoundary` in `frontend/src/App.tsx`.
+- Added `frontend/src/api/client.test.ts` and expanded `frontend/src/components/ui/ui.test.tsx` (16 frontend Vitest tests).
+
 ## [v2.19.0] - Phase 19 Complete Backend Architecture
 - Added `transactional(db)` context manager in `backend/app/core/database.py` for explicit commit/rollback unit-of-work boundaries.
 - Added structured JSON logging (`StructuredJsonFormatter`, `configure_logging`, `get_logger`, `request_id_ctx`) and rolling HTTP telemetry (`MetricsCollector`) in `backend/app/core/logging.py`, integrated into `backend/app/main.py`.

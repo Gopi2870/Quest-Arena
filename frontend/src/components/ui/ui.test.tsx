@@ -11,7 +11,11 @@ import { Tabs } from "./Tabs";
 import { StatCard } from "./StatCard";
 import { ProgressBar } from "./ProgressBar";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { Modal } from "./Modal";
+import { Pagination } from "./Pagination";
+import { ToastProvider, useToast } from "../../context/ToastContext";
 import { LandingPage } from "../../pages/LandingPage";
+import { NotFoundPage } from "../../pages/NotFoundPage";
 
 describe("UI Component Library", () => {
   it("renders Button, Card, Badge, Alert, and EmptyState", () => {
@@ -87,5 +91,50 @@ describe("UI Component Library", () => {
     expect(screen.getByText("Widget crashed")).toBeInTheDocument();
     expect(screen.getByText("Boom")).toBeInTheDocument();
     spy.mockRestore();
+  });
+
+  it("renders Modal and handles close", () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open={true} title="Confirm Action" onClose={onClose}>
+        <p>Modal body</p>
+      </Modal>
+    );
+    expect(screen.getByRole("dialog", { name: "Confirm Action" })).toBeInTheDocument();
+    expect(screen.getByText("Modal body")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Close modal"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders Pagination controls and emits page changes", () => {
+    const onPageChange = vi.fn();
+    render(<Pagination page={2} totalPages={5} onPageChange={onPageChange} />);
+    expect(screen.getByText("Page 2 of 5")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Previous page"));
+    fireEvent.click(screen.getByLabelText("Next page"));
+    expect(onPageChange).toHaveBeenNthCalledWith(1, 1);
+    expect(onPageChange).toHaveBeenNthCalledWith(2, 3);
+  });
+
+  it("renders ToastProvider notifications and NotFoundPage", () => {
+    const Trigger = () => {
+      const toast = useToast();
+      return (
+        <button type="button" onClick={() => toast.success("Saved changes!")}>
+          Trigger Toast
+        </button>
+      );
+    };
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <Trigger />
+          <NotFoundPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByText("Trigger Toast"));
+    expect(screen.getByText("Saved changes!")).toBeInTheDocument();
+    expect(screen.getByText(/404 — Arena Sector Not Found/)).toBeInTheDocument();
   });
 });

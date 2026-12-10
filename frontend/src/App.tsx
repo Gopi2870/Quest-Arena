@@ -1,5 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -28,13 +30,16 @@ import { SeasonsPage } from "./pages/SeasonsPage";
 import { StudyRoomsPage } from "./pages/StudyRoomsPage";
 import { MentorshipPage } from "./pages/MentorshipPage";
 import { PlaygroundPage } from "./pages/PlaygroundPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
+    <ErrorBoundary>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/welcome" element={<LandingPage />} />
@@ -98,7 +103,7 @@ export function App() {
             <Route
               path="/admin"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["admin"]}>
                   <AdminDashboardPage />
                 </ProtectedRoute>
               }
@@ -119,10 +124,13 @@ export function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
       </BrowserRouter>
-    </AuthProvider>
+        </AuthProvider>
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }
 
