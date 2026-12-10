@@ -72,6 +72,53 @@ def get_leaderboard(
     ]
 
 
+@router.get("/leaderboard/me")
+def get_my_leaderboard_rank(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    total_users = int(db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 1)
+    ahead = int(
+        db.scalar(
+            select(func.count(User.id)).where(
+                User.is_active.is_(True),
+                (User.xp > current_user.xp) | ((User.xp == current_user.xp) & (User.id < current_user.id)),
+            )
+        )
+        or 0
+    )
+    rank = ahead + 1
+    next_above = db.scalar(
+        select(User.xp)
+        .where(User.is_active.is_(True), User.xp > current_user.xp)
+        .order_by(User.xp.asc())
+        .limit(1)
+    )
+    percentile = round(((total_users - rank + 1) / total_users) * 100.0, 1) if total_users > 0 else 100.0
+    return {
+        "rank": rank,
+        "total_users": total_users,
+        "percentile": percentile,
+        "xp": current_user.xp,
+        "level": current_user.level,
+        "xp_to_next_rank": int(next_above - current_user.xp) if next_above is not None else 0,
+    }
+
+
+@router.get("/leaderboard/summary")
+def get_leaderboard_summary(db: Session = Depends(get_db)):
+    total_users = int(db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 0)
+    top_xp = int(db.scalar(select(func.max(User.xp)).where(User.is_active.is_(True))) or 0)
+    avg_xp = db.scalar(select(func.avg(User.xp)).where(User.is_active.is_(True)))
+    total_badges = int(db.scalar(select(func.count(UserBadge.id))) or 0)
+    return {
+        "total_active_users": total_users,
+        "top_xp": top_xp,
+        "average_xp": round(float(avg_xp), 1) if avg_xp is not None else 0.0,
+        "total_badges_unlocked": total_badges,
+    }
+
+
 @router.get("/me/xp-history", response_model=list[XPTransactionOut])
 def get_my_xp_history(
     current_user: User = Depends(get_current_user),
