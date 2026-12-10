@@ -66,6 +66,7 @@ from app.models.season import Season, SeasonStanding
 from app.models.snippet import CodeSnippet
 from app.models.solution import SharedSolution
 from app.models.study_room import StudyRoom, StudyRoomNote, StudyRoomParticipant
+from app.models.study_room_tasks_pr26 import StudyRoomTask, StudyRoomTimer
 from app.models.team_ext import TeamMessage
 from app.models.team_v10 import TeamJoinRequest
 from app.models.tournament import (
@@ -194,4 +195,6 @@ __all__ = [
     "QuizSession",
     "ArenaMatchEvent",
     "MentorshipGoal",
+    "StudyRoomTask",
+    "StudyRoomTimer",
 ]

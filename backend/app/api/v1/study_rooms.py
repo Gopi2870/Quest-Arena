@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.study_room import StudyRoom, StudyRoomNote, StudyRoomParticipant
+from app.models.study_room_tasks_pr26 import StudyRoomTask, StudyRoomTimer
 from app.models.user import User
 
 router = APIRouter(prefix="/study-rooms", tags=["Collaborative Study Rooms"])
@@ -51,6 +52,41 @@ class StudyNoteOut(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class StudyTaskCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+
+
+class StudyTaskOut(BaseModel):
+    id: int
+    room_id: int
+    author_id: int
+    title: str
+    completed: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class StudyTimerSet(BaseModel):
+    phase: str = Field(default="focus", pattern="^(focus|break)$")
+    duration_minutes: int = Field(default=25, ge=1, le=120)
+
+
+def _require_room_member(db: Session, room_id: int, user_id: int) -> StudyRoom:
+    room = db.get(StudyRoom, room_id)
+    if not room:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Study room not found")
+    member = db.scalar(
+        select(StudyRoomParticipant).where(
+            StudyRoomParticipant.room_id == room_id,
+            StudyRoomParticipant.user_id == user_id,
+        )
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Study room membership required")
+    return room
 
 
 @router.get("", response_model=list[StudyRoomOut])
@@ -113,14 +149,7 @@ def list_study_notes(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    member = db.scalar(
-        select(StudyRoomParticipant).where(
-            StudyRoomParticipant.room_id == room_id,
-            StudyRoomParticipant.user_id == current_user.id,
-        )
-    )
-    if not member:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Join the study room to view notes")
+    _require_room_member(db, room_id, current_user.id)
     stmt = (
         select(StudyRoomNote).where(StudyRoomNote.room_id == room_id).order_by(StudyRoomNote.created_at.desc())
     )
@@ -134,16 +163,126 @@ def add_study_note(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    member = db.scalar(
-        select(StudyRoomParticipant).where(
-            StudyRoomParticipant.room_id == room_id,
-            StudyRoomParticipant.user_id == current_user.id,
-        )
-    )
-    if not member:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Join the study room to post notes")
+    _require_room_member(db, room_id, current_user.id)
     note = StudyRoomNote(room_id=room_id, author_id=current_user.id, title=payload.title, content=payload.content)
     db.add(note)
     db.commit()
     db.refresh(note)
     return note
+
+
+@router.get("/{room_id}/tasks", response_model=list[StudyTaskOut])
+def list_study_tasks(
+    room_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_room_member(db, room_id, current_user.id)
+    return list(
+        db.scalars(
+            select(StudyRoomTask).where(StudyRoomTask.room_id == room_id).order_by(StudyRoomTask.id.asc())
+        ).all()
+    )
+
+
+@router.post("/{room_id}/tasks", response_model=StudyTaskOut, status_code=status.HTTP_201_CREATED)
+def add_study_task(
+    room_id: int,
+    payload: StudyTaskCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_room_member(db, room_id, current_user.id)
+    task = StudyRoomTask(room_id=room_id, author_id=current_user.id, title=payload.title.strip())
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@router.post("/{room_id}/tasks/{task_id}/toggle", response_model=StudyTaskOut)
+def toggle_study_task(
+    room_id: int,
+    task_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_room_member(db, room_id, current_user.id)
+    task = db.scalar(select(StudyRoomTask).where(StudyRoomTask.id == task_id, StudyRoomTask.room_id == room_id))
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    task.completed = not task.completed
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@router.get("/{room_id}/timer")
+def get_study_timer(
+    room_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_room_member(db, room_id, current_user.id)
+    timer = db.scalar(select(StudyRoomTimer).where(StudyRoomTimer.room_id == room_id))
+    if not timer:
+        return {"room_id": room_id, "phase": "focus", "duration_minutes": 25, "started_at": None}
+    return {
+        "room_id": timer.room_id,
+        "phase": timer.phase,
+        "duration_minutes": timer.duration_minutes,
+        "started_at": timer.started_at.isoformat(),
+    }
+
+
+@router.post("/{room_id}/timer")
+def set_study_timer(
+    room_id: int,
+    payload: StudyTimerSet,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    room = _require_room_member(db, room_id, current_user.id)
+    if room.host_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only room host can control timer")
+    timer = db.scalar(select(StudyRoomTimer).where(StudyRoomTimer.room_id == room_id))
+    now = datetime.now(UTC)
+    if not timer:
+        timer = StudyRoomTimer(
+            room_id=room_id,
+            phase=payload.phase,
+            duration_minutes=payload.duration_minutes,
+            started_at=now,
+            updated_by_id=current_user.id,
+        )
+    else:
+        timer.phase = payload.phase
+        timer.duration_minutes = payload.duration_minutes
+        timer.started_at = now
+        timer.updated_by_id = current_user.id
+    db.add(timer)
+    db.commit()
+    db.refresh(timer)
+    return {
+        "room_id": timer.room_id,
+        "phase": timer.phase,
+        "duration_minutes": timer.duration_minutes,
+        "started_at": timer.started_at.isoformat(),
+    }
+
+
+@router.post("/{room_id}/close", response_model=StudyRoomOut)
+def close_study_room(
+    room_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    room = _require_room_member(db, room_id, current_user.id)
+    if room.host_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only room host can close room")
+    room.is_active = False
+    db.add(room)
+    db.commit()
+    db.refresh(room)
+    return room
