@@ -42,6 +42,10 @@ export function AIStudioPage() {
     suggestions: string[];
   } | null>(null);
   const [usageAnalytics, setUsageAnalytics] = useState<{ total_requests: number } | null>(null);
+  const [providerHealth, setProviderHealth] = useState<{ overall_status: string } | null>(null);
+  const [draftTopic, setDraftTopic] = useState("Graph Algorithms");
+  const [draftType, setDraftType] = useState<"coding" | "quiz" | "aptitude">("coding");
+  const [drafts, setDrafts] = useState<Array<{ id: number; title: string; quality_score: number; status: string }>>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -52,6 +56,10 @@ export function AIStudioPage() {
     void apiRequest<MentorMessage[]>("/ai/mentor/history").then(setMentorMsgs).catch(() => {});
     void apiRequest<LearningPathItem[]>("/ai/learning-paths").then(setPaths).catch(() => {});
     void apiRequest<{ total_requests: number }>("/ai/usage/analytics").then(setUsageAnalytics).catch(() => {});
+    void apiRequest<{ overall_status: string }>("/ai/v2/providers/health").then(setProviderHealth).catch(() => {});
+    void apiRequest<Array<{ id: number; title: string; quality_score: number; status: string }>>("/ai/v2/drafts")
+      .then(setDrafts)
+      .catch(() => {});
   }, [user]);
 
   const sendMentor = async (e: React.FormEvent) => {
@@ -89,6 +97,19 @@ export function AIStudioPage() {
       body: JSON.stringify({ code: codeInput, language: "python" }),
     });
     setReviewResult(res);
+  };
+
+  const generateDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftTopic.trim()) return;
+    const created = await apiRequest<{ id: number; title: string; quality_score: number; status: string }>(
+      "/ai/v2/drafts/generate",
+      {
+        method: "POST",
+        body: JSON.stringify({ draft_type: draftType, topic: draftTopic, difficulty: "medium" }),
+      }
+    );
+    setDrafts((prev) => [created, ...prev]);
   };
 
   if (!user) {
@@ -214,36 +235,75 @@ export function AIStudioPage() {
       )}
 
       {tab === "tools" && (
-        <Card
-          title="AST + AI Code Explainer & Reviewer"
-          actions={usageAnalytics && <Badge tone="indigo">{usageAnalytics.total_requests} AI requests</Badge>}
-        >
-          <textarea
-            rows={6}
-            value={codeInput}
-            onChange={(e) => setCodeInput(e.target.value)}
-            className="w-full font-mono text-sm p-3 rounded-lg bg-slate-950 border border-slate-700 mb-3"
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void explain()}>Explain Code</Button>
-            <Button variant="secondary" onClick={() => void runCodeReview()}>Run Code Review</Button>
-          </div>
-          {explanation && (
-            <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-indigo-500/30 text-sm text-slate-200">
-              {explanation}
+        <div className="space-y-4">
+          <Card
+            title="AST + AI Code Explainer & Reviewer"
+            actions={
+              <div className="flex items-center gap-2">
+                {providerHealth && <Badge tone="emerald">AI: {providerHealth.overall_status}</Badge>}
+                {usageAnalytics && <Badge tone="indigo">{usageAnalytics.total_requests} AI requests</Badge>}
+              </div>
+            }
+          >
+            <textarea
+              rows={6}
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              className="w-full font-mono text-sm p-3 rounded-lg bg-slate-950 border border-slate-700 mb-3"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void explain()}>Explain Code</Button>
+              <Button variant="secondary" onClick={() => void runCodeReview()}>Run Code Review</Button>
             </div>
-          )}
-          {reviewResult && (
-            <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-emerald-500/30 text-sm text-slate-200 space-y-1">
-              <div className="font-semibold text-emerald-300">Quality Score: {reviewResult.quality_score}/100</div>
-              <ul className="list-disc pl-5 text-xs text-slate-300">
-                {reviewResult.suggestions.map((s, idx) => (
-                  <li key={idx}>{s}</li>
-                ))}
-              </ul>
+            {explanation && (
+              <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-indigo-500/30 text-sm text-slate-200">
+                {explanation}
+              </div>
+            )}
+            {reviewResult && (
+              <div className="mt-4 p-3 rounded-lg bg-slate-950 border border-emerald-500/30 text-sm text-slate-200 space-y-1">
+                <div className="font-semibold text-emerald-300">Quality Score: {reviewResult.quality_score}/100</div>
+                <ul className="list-disc pl-5 text-xs text-slate-300">
+                  {reviewResult.suggestions.map((s, idx) => (
+                    <li key={idx}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Card>
+
+          <Card title="AI Challenge & Quiz Draft Generator">
+            <form onSubmit={(e) => void generateDraft(e)} className="flex flex-wrap gap-2 mb-3">
+              <select
+                value={draftType}
+                onChange={(e) => setDraftType(e.target.value as "coding" | "quiz" | "aptitude")}
+                className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+              >
+                <option value="coding">Coding</option>
+                <option value="quiz">Quiz</option>
+                <option value="aptitude">Aptitude</option>
+              </select>
+              <input
+                value={draftTopic}
+                onChange={(e) => setDraftTopic(e.target.value)}
+                placeholder="Topic..."
+                className="flex-1 min-w-[180px] px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm"
+              />
+              <Button type="submit">Generate Validated Draft</Button>
+            </form>
+            <div className="space-y-2">
+              {drafts.map((d) => (
+                <div key={d.id} className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                  <span className="font-medium text-slate-200">{d.title}</span>
+                  <div className="flex items-center gap-2">
+                    <Badge tone="indigo">Quality {d.quality_score}</Badge>
+                    <Badge tone={d.status === "approved" ? "emerald" : "slate"}>{d.status}</Badge>
+                  </div>
+                </div>
+              ))}
             </div>
-          )}
-        </Card>
+          </Card>
+        </div>
       )}
     </div>
   );

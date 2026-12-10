@@ -2,6 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.21.0] - Phase 21 Advanced AI Engine
+- Added `AIGeneratedDraft`, `AIModelConfig`, and `AIEvaluationCase` models in `backend/app/models/ai_v21.py` and migration `0032_ai_engine_v21`.
+- Added prompt-injection sanitization (`sanitize_prompt_input`), structured draft generation & automated quality scoring (`generate_structured_draft`, `validate_generated_draft`), provider health checks (`get_provider_health`), and benchmark evaluation runner (`run_evaluation_suite`) in `backend/app/services/ai_governance.py`.
+- Added `/api/v1/ai/v2/providers/health`, `/drafts/generate`, `/drafts`, `/drafts/{id}/review` (organizer approval materializing live `Challenge` records), `/models`, `/cost-summary`, `/evaluations`, and `/evaluations/run` in `backend/app/api/v1/ai_v21.py`.
+- Integrated AI provider health indicator and AI Challenge & Quiz Draft Generator into `frontend/src/pages/AIStudioPage.tsx`.
+- Added `backend/tests/test_ai_governance_v21.py` (64 backend tests).
+
 ## [v2.20.0] - Phase 20 Complete Frontend Experience
 - Upgraded `frontend/src/api/client.ts` with typed `ApiError`, automatic single-flight `401` refresh-token rotation + retry, and TTL GET caching (`getCachedRequest`, `invalidateCachePrefix`).
 - Added global accessible `ToastProvider` and `useToast()` hook in `frontend/src/context/ToastContext.tsx`.
