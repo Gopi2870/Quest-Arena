@@ -155,16 +155,72 @@ def get_my_aptitude_analytics(
     for dom, rows in by_domain.items():
         avg_acc = round(sum(r.accuracy_percent for r in rows) / len(rows), 2)
         avg_dur = round(sum(r.duration_seconds for r in rows) / len(rows), 2)
+        total_qs = sum(max(1, len(r.questions_snapshot or [])) for r in rows)
+        total_dur = sum(r.duration_seconds for r in rows)
+        avg_sec_q = round(total_dur / total_qs, 2) if total_qs else 0.0
+        speed_rating = "fast" if avg_sec_q <= 20 else ("steady" if avg_sec_q <= 45 else "needs_pacing")
         domain_stats.append(
             {
                 "domain": dom,
                 "sessions_completed": len(rows),
                 "average_accuracy_percent": avg_acc,
                 "average_duration_seconds": avg_dur,
+                "avg_seconds_per_question": avg_sec_q,
+                "speed_rating": speed_rating,
                 "recommended_next_difficulty": recommend_next_difficulty(rows[0].difficulty, avg_acc),
             }
         )
+    domain_stats.sort(key=lambda d: d["average_accuracy_percent"])
+    weakest_domain = domain_stats[0]["domain"] if domain_stats else None
+    strongest_domain = domain_stats[-1]["domain"] if domain_stats else None
     return {
         "total_completed_sessions": len(sessions),
+        "weakest_domain": weakest_domain,
+        "strongest_domain": strongest_domain,
         "domains": domain_stats,
+    }
+
+
+@router.get("/recommendations/my")
+def get_my_aptitude_recommendations(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Recommend targeted aptitude practice domains based on accuracy and pacing."""
+    analytics = get_my_aptitude_analytics(current_user=current_user, db=db)
+    seen = {d["domain"]: d for d in analytics["domains"]}
+    recs = []
+    for dom in APTITUDE_DOMAINS:
+        stat = seen.get(dom)
+        if not stat:
+            recs.append(
+                {
+                    "domain": dom,
+                    "priority": "high",
+                    "recommended_difficulty": "easy",
+                    "reason": "No completed sessions yet; establish baseline accuracy.",
+                }
+            )
+        elif stat["average_accuracy_percent"] < 70.0:
+            recs.append(
+                {
+                    "domain": dom,
+                    "priority": "high",
+                    "recommended_difficulty": stat["recommended_next_difficulty"],
+                    "reason": f"Accuracy is {stat['average_accuracy_percent']}%; focus on fundamentals and pacing ({stat['speed_rating']}).",
+                }
+            )
+        else:
+            recs.append(
+                {
+                    "domain": dom,
+                    "priority": "normal",
+                    "recommended_difficulty": stat["recommended_next_difficulty"],
+                    "reason": f"Strong {stat['average_accuracy_percent']}% accuracy; advance difficulty.",
+                }
+            )
+    recs.sort(key=lambda r: 0 if r["priority"] == "high" else 1)
+    return {
+        "weakest_domain": analytics["weakest_domain"],
+        "recommendations": recs,
     }
