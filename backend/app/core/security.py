@@ -1,3 +1,4 @@
+import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -5,10 +6,12 @@ import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.models.idempotency import RevokedToken
 from app.models.user import User, UserRole
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -73,6 +76,22 @@ def decode_token(token: str) -> dict[str, Any]:
         ) from exc
 
 
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def is_token_revoked(db: Session, token: str) -> bool:
+    token_digest = hash_token(token)
+    return db.scalar(select(RevokedToken.id).where(RevokedToken.token_hash == token_digest)) is not None
+
+
+def revoke_token(db: Session, token: str, user_id: int, reason: str = "logout") -> None:
+    token_digest = hash_token(token)
+    if db.scalar(select(RevokedToken.id).where(RevokedToken.token_hash == token_digest)) is None:
+        db.add(RevokedToken(token_hash=token_digest, user_id=user_id, reason=reason))
+        db.commit()
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
@@ -81,6 +100,12 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if is_token_revoked(db, credentials.credentials):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
     payload = decode_token(credentials.credentials)

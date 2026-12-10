@@ -8,12 +8,14 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
+    bearer_scheme,
     create_access_token,
     create_refresh_token,
     decode_token,
     get_current_user,
     hash_password,
     require_roles,
+    revoke_token,
     verify_password,
 )
 from app.models.auth_ext import LoginHistory, UserSession
@@ -159,6 +161,18 @@ def update_me(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@router.post("/logout")
+def logout(
+    credentials=Depends(bearer_scheme),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Revoke the current access token so it can no longer authenticate requests."""
+    if credentials is not None:
+        revoke_token(db, credentials.credentials, current_user.id, reason="logout")
+    return {"ok": True, "message": "Logged out and token revoked"}
 
 
 @router.get("/users", response_model=list[UserOut])
