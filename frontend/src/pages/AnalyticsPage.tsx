@@ -33,6 +33,24 @@ interface PeriodLeaderRow {
   period_xp: number;
 }
 
+interface ConversionFunnel {
+  overall: {
+    registrations: number;
+    submissions: number;
+    passed: number;
+    submission_conversion_percent: number;
+    pass_conversion_percent: number;
+  };
+}
+
+interface CategoryAccuracyRow {
+  category: string;
+  submissions: number;
+  passed: number;
+  pass_rate_percent: number;
+  average_score: number;
+}
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
 
 export function AnalyticsPage() {
@@ -40,6 +58,8 @@ export function AnalyticsPage() {
   const [matrix, setMatrix] = useState<MatrixRow[]>([]);
   const [speedAcc, setSpeedAcc] = useState<SpeedAccuracy | null>(null);
   const [weeklyLeaders, setWeeklyLeaders] = useState<PeriodLeaderRow[]>([]);
+  const [funnel, setFunnel] = useState<ConversionFunnel | null>(null);
+  const [catAccuracy, setCatAccuracy] = useState<CategoryAccuracyRow[]>([]);
 
   useEffect(() => {
     void apiRequest<{ series: TimelinePoint[] }>("/analytics/user/timeline").then((r) => setSeries(r.series)).catch(() => {});
@@ -47,6 +67,10 @@ export function AnalyticsPage() {
     void apiRequest<SpeedAccuracy>("/analytics/user/speed-accuracy").then(setSpeedAcc).catch(() => {});
     void apiRequest<{ entries: PeriodLeaderRow[] }>("/analytics/leaderboards/period?period=weekly")
       .then((r) => setWeeklyLeaders(r.entries))
+      .catch(() => {});
+    void apiRequest<ConversionFunnel>("/analytics/v2/conversion-funnel").then(setFunnel).catch(() => {});
+    void apiRequest<{ categories: CategoryAccuracyRow[] }>("/analytics/v2/category-accuracy")
+      .then((r) => setCatAccuracy(r.categories))
       .catch(() => {});
   }, []);
 
@@ -142,6 +166,44 @@ export function AnalyticsPage() {
               <div key={row.username} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800">
                 <span>#{row.rank} <strong>{row.username}</strong> (LVL {row.level})</span>
                 <span className="font-bold text-amber-400">+{row.period_xp} XP</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {funnel && (
+        <Card title="Platform Challenge Conversion Funnel" subtitle="Real-time registration to pass conversion across all arenas.">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Registrations</div>
+              <div className="text-xl font-bold">{funnel.overall.registrations}</div>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Submissions</div>
+              <div className="text-xl font-bold">{funnel.overall.submissions}</div>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Submit Rate</div>
+              <div className="text-xl font-bold text-indigo-300">{funnel.overall.submission_conversion_percent}%</div>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+              <div className="text-xs text-slate-400">Pass Conversion</div>
+              <div className="text-xl font-bold text-emerald-400">{funnel.overall.pass_conversion_percent}%</div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {catAccuracy.length > 0 && (
+        <Card title="Platform Category Accuracy">
+          <div className="grid md:grid-cols-2 gap-3 text-xs">
+            {catAccuracy.map((c) => (
+              <div key={c.category} className="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+                <span className="uppercase font-semibold text-slate-200">{c.category}</span>
+                <span className="text-slate-400">
+                  {c.submissions} subs · Avg {c.average_score} · <strong className="text-emerald-400">{c.pass_rate_percent}% pass</strong>
+                </span>
               </div>
             ))}
           </div>
