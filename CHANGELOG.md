@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.41.0] - 10-PR Batch #2 (PRs #11-#20)
+- **PR #11**: Added unique JWT `jti` claims, refresh-token rotation with reuse detection (revoking all user sessions + audit logging), and `POST /api/v1/users/me/sessions/cleanup-expired` (`backend/app/core/security.py`, `backend/app/api/v1/auth.py`, `backend/app/api/v1/users.py`).
+- **PR #12**: Enforced `ChallengeStatus.PUBLISHED` and `AssessmentScheduleWindow` deadline guards on challenge registration/submission, and added `POST /challenges/{id}/transition` & `GET /challenges/{id}/eligibility` (`backend/app/api/v1/challenges.py`).
+- **PR #13**: Added coding execution failure classification, `GET /coding/jobs/{job_id}` job status tracking, timeout status preservation, and idempotent XP award on retry (`backend/app/api/v1/coding_engine.py`).
+- **PR #14**: Added `QuizSession` model, migration `0039_quiz_sessions_pr14`, and `/api/v1/quiz/sessions/start|answers|submit` supporting question randomization, answer recovery, negative marking, and auto-submit on timer expiry (`backend/app/models/quiz_session_pr14.py`, `backend/app/api/v1/quiz_sessions_pr14.py`).
+- **PR #15**: Added `weakest_domain`, `strongest_domain`, `avg_seconds_per_question`, and `speed_rating` to `GET /api/v1/aptitude/analytics/my`, added `GET /api/v1/aptitude/recommendations/my`, and connected recommendations to `AptitudeWorkspacePage.tsx` (`backend/app/api/v1/aptitude.py`, `frontend/src/pages/AptitudeWorkspacePage.tsx`).
+- **PR #16**: Persisted AI recommendation runs, added `GET /api/v1/ai/recommendations/history` and `POST /api/v1/ai/recommendations/feedback` (`backend/app/api/v1/ai.py`).
+- **PR #17**: Scoped `RewardRedemption` idempotency keys per user and added `GET /api/v1/gamification/rewards/eligibility` & `GET /api/v1/gamification/ledger/verify` (`backend/app/api/v1/gamification_v8.py`).
+- **PR #18**: Enforced `TournamentStatus.ACTIVE` and assigned-team guards, atomic conditional `UPDATE` on `PENDING` matches for concurrent result safety, and automatic `ROUND_ROBIN` completion & winner assignment (`backend/app/api/v1/tournaments.py`).
+- **PR #19**: Enforced org-membership validation for cohort members and department heads, blocked cross-org cohort/private-challenge attachment to campaigns, added `DELETE /organizations/{org_id}/invitations/{invitation_id}`, and enforced `max_members` and owner-role guards in bulk onboarding (`backend/app/api/v1/org_ext.py`, `org_v11.py`, `org_v24.py`).
+- **PR #20**: Expanded Playwright E2E regression (`frontend/e2e/questarena.spec.ts`) with session persistence and multi-arena checks, added `backend/tests/test_fullstack_regression_pr20.py`, and ran full-stack verification.
+
 ## [v2.40.0] - 10-PR Batch #1 (PRs #1-#10)
 - **PR #1**: Enforced `RevokedToken` blocklist in `get_current_user` and added `POST /api/v1/auth/logout`.
 - **PR #2**: Added live unread notification count badge and `/aptitude` nav link in `frontend/src/components/Layout.tsx`.
