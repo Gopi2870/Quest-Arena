@@ -4,7 +4,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -351,17 +351,40 @@ def report_match_result(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Match not found")
     if t.creator_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only tournament creator or admin can report")
+    if t.status != TournamentStatus.ACTIVE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot report match result while tournament is '{t.status.value}'",
+        )
     if match.status == MatchStatus.COMPLETED:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Match result already recorded")
+    if match.team_a_id is None or match.team_b_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Both teams must be assigned before reporting a match result",
+        )
     if payload.winner_team_id not in (match.team_a_id, match.team_b_id):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Winner must be one of the match teams")
 
-    match.winner_team_id = payload.winner_team_id
-    match.score_a = payload.score_a
-    match.score_b = payload.score_b
-    match.status = MatchStatus.COMPLETED
-    db.add(match)
+    # Atomic conditional update prevents concurrent duplicate result transitions
+    updated = db.execute(
+        update(TournamentMatch)
+        .where(
+            TournamentMatch.id == match_id,
+            TournamentMatch.status == MatchStatus.PENDING,
+        )
+        .values(
+            winner_team_id=payload.winner_team_id,
+            score_a=payload.score_a,
+            score_b=payload.score_b,
+            status=MatchStatus.COMPLETED,
+        )
+    )
+    if (updated.rowcount or 0) == 0:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Match result already recorded")
     db.flush()
+    db.refresh(match)
 
     if t.format == TournamentFormat.SINGLE_ELIMINATION:
         next_order = math.ceil(match.match_order / 2)
@@ -394,6 +417,31 @@ def report_match_result(
                     reason=f"Won tournament: {t.title}",
                     reference_key=f"tournament:{t.id}:user:{uid}",
                 )
+    elif t.format == TournamentFormat.ROUND_ROBIN:
+        remaining = db.scalar(
+            select(TournamentMatch.id).where(
+                TournamentMatch.tournament_id == tournament_id,
+                TournamentMatch.status == MatchStatus.PENDING,
+            )
+        )
+        if remaining is None:
+            completed_matches = list(
+                db.scalars(
+                    select(TournamentMatch).where(
+                        TournamentMatch.tournament_id == tournament_id,
+                        TournamentMatch.status == MatchStatus.COMPLETED,
+                    )
+                ).all()
+            )
+            win_counts: dict[int, int] = {}
+            for cm in completed_matches:
+                if cm.winner_team_id is not None:
+                    win_counts[cm.winner_team_id] = win_counts.get(cm.winner_team_id, 0) + 1
+            if win_counts:
+                top_team = max(win_counts.items(), key=lambda kv: kv[1])[0]
+                t.status = TournamentStatus.COMPLETED
+                t.winner_team_id = top_team
+                db.add(t)
 
     db.commit()
     db.refresh(match)
