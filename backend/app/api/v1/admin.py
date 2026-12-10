@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+import csv
+import io
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -23,6 +26,10 @@ class FeatureFlagUpdate(BaseModel):
 
 class UserStatusRequest(BaseModel):
     is_active: bool
+
+
+class UserRoleUpdateRequest(BaseModel):
+    role: UserRole
 
 
 @router.get("/metrics")
@@ -78,6 +85,35 @@ def upsert_feature_flag(
     return flag
 
 
+@router.get("/feature-flags/{key}/check")
+def check_feature_flag(key: str, db: Session = Depends(get_db)):
+    flag = db.scalar(select(FeatureFlag).where(FeatureFlag.key == key))
+    return {"key": key, "enabled": bool(flag.enabled) if flag else False}
+
+
+@router.delete("/feature-flags/{key}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_feature_flag(
+    key: str,
+    request: Request,
+    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    flag = db.scalar(select(FeatureFlag).where(FeatureFlag.key == key))
+    if not flag:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Feature flag not found")
+    db.delete(flag)
+    record_audit_event(
+        db,
+        action="platform.feature_flag_deleted",
+        resource_type="feature_flag",
+        resource_id=key,
+        user_id=admin_user.id,
+        request=request,
+        details={},
+    )
+    db.commit()
+
+
 @router.post("/users/{user_id}/status")
 def set_user_active_status(
     user_id: int,
@@ -102,3 +138,50 @@ def set_user_active_status(
     )
     db.commit()
     return {"id": target.id, "is_active": target.is_active}
+
+
+@router.post("/users/{user_id}/role")
+def update_user_role(
+    user_id: int,
+    payload: UserRoleUpdateRequest,
+    request: Request,
+    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    if user_id == admin_user.id and payload.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot demote your own admin role")
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    old_role = target.role.value
+    target.role = payload.role
+    db.add(target)
+    record_audit_event(
+        db,
+        action="platform.user_role_updated",
+        resource_type="user",
+        resource_id=str(target.id),
+        user_id=admin_user.id,
+        request=request,
+        details={"old_role": old_role, "new_role": payload.role.value},
+    )
+    db.commit()
+    return {"id": target.id, "role": target.role.value}
+
+
+@router.get("/audit-logs/export")
+def export_audit_logs_csv(
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    rows = list(db.scalars(select(AuditLog).order_by(desc(AuditLog.created_at)).limit(500)).all())
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "user_id", "action", "resource_type", "resource_id", "created_at"])
+    for ev in rows:
+        writer.writerow([ev.id, ev.user_id, ev.action, ev.resource_type, ev.resource_id, ev.created_at.isoformat()])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="questarena_audit_logs.csv"'},
+    )
