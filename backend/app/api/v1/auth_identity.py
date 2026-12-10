@@ -6,9 +6,9 @@ import struct
 import time
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import desc, select, update
+from sqlalchemy import desc, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -288,13 +288,16 @@ def mfa_disable(
 
 
 @router.get("/login-history")
-def get_login_history(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(
-        select(LoginHistory)
-        .where(LoginHistory.user_id == current_user.id)
-        .order_by(desc(LoginHistory.created_at))
-        .limit(25)
-    ).all()
+def get_login_history(
+    success_only: bool = Query(default=False),
+    limit: int = Query(default=25, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(LoginHistory).where(LoginHistory.user_id == current_user.id)
+    if success_only:
+        stmt = stmt.where(LoginHistory.status == "success")
+    rows = db.scalars(stmt.order_by(desc(LoginHistory.created_at)).limit(limit)).all()
     return [
         {
             "id": r.id,
@@ -306,3 +309,45 @@ def get_login_history(current_user: User = Depends(get_current_user), db: Sessio
         }
         for r in rows
     ]
+
+
+@router.get("/security-overview")
+def get_security_overview(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(UTC)
+    mfa = db.scalar(select(UserMFA).where(UserMFA.user_id == current_user.id))
+    active_sessions = (
+        db.scalar(
+            select(func.count(UserSession.id)).where(
+                UserSession.user_id == current_user.id,
+                UserSession.is_revoked.is_(False),
+                UserSession.expires_at > now,
+            )
+        )
+        or 0
+    )
+    recent_failed_logins = (
+        db.scalar(
+            select(func.count(LoginHistory.id)).where(
+                LoginHistory.user_id == current_user.id,
+                LoginHistory.status == "failed",
+                LoginHistory.created_at >= now - timedelta(days=7),
+            )
+        )
+        or 0
+    )
+    last_success = db.scalar(
+        select(LoginHistory)
+        .where(LoginHistory.user_id == current_user.id, LoginHistory.status == "success")
+        .order_by(desc(LoginHistory.created_at))
+        .limit(1)
+    )
+    return {
+        "email_verified": bool(current_user.email_verified),
+        "mfa_enabled": bool(mfa and mfa.is_enabled),
+        "active_sessions_count": int(active_sessions),
+        "recent_failed_logins": int(recent_failed_logins),
+        "last_login_at": last_success.created_at.isoformat() if last_success else None,
+    }
