@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.48.0] - 10-PR Batch #9 (PRs #81-#90)
+- **PR #81**: Added `GET /question-bank/random-set` and `GET /question-bank/my` in `backend/app/api/v1/question_bank.py`.
+- **PR #82**: Added `GET /gamification/ledger/history` (direction/pagination) and `GET /gamification/rewards/popular` in `backend/app/api/v1/gamification_v8.py`.
+- **PR #83**: Added member-guarded `GET /organizations/{org_id}/summary` and `GET /organizations/{org_id}/members/search` in `backend/app/api/v1/org_ext.py`.
+- **PR #84**: Added `GET /portfolio/certificates/my` and `GET /portfolio/directory` in `backend/app/api/v1/portfolio.py`.
+- **PR #85**: Added `GET /ai/my-interactions` and `GET /ai/my-summary` in `backend/app/api/v1/ai_v7.py`.
+- **PR #86**: Added `GET /matchmaking/stats` and `GET /matchmaking/rating/me` in `backend/app/api/v1/matchmaking.py`.
+- **PR #87**: Added `GET /designs/submissions/my` and `GET /designs/submissions/my/summary` in `backend/app/api/v1/design_engine.py`.
+- **PR #88**: Added `Random Set` button to `frontend/src/pages/QuestionBankPage.tsx` and Batch #9 integration tests in `frontend/src/pages/pages_batch9.test.tsx`.
+- **PR #89**: Added Batch #9 cross-user and privacy boundary tests in `backend/tests/test_security_batch9_pr89.py`.
+- **PR #90**: Added Batch #9 cross-subsystem regression (`test_batch9_regression_pr90.py`), updated `CHANGELOG.md`, and ran full-stack verification.
+
 ## [v2.47.0] - 10-PR Batch #8 (PRs #71-#80)
 - **PR #71**: Added `q` & `status_filter` query filters to `GET /arena/rooms`, plus `GET /arena/stats` and `GET /arena/rooms/{room_code}/summary` in `backend/app/api/v1/realtime.py`.
 - **PR #72**: Added `GET /snippets/popular` (with optional `language` filter) and `GET /snippets/stats` in `backend/app/api/v1/snippets.py`.
