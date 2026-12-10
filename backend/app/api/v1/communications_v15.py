@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, or_, select
+from sqlalchemy import desc, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -307,3 +307,42 @@ def delete_reminder(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reminder not found")
     db.delete(rem)
     db.commit()
+
+
+@router.get("/messages/unread-count")
+def get_unread_messages_count(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    cnt = int(
+        db.scalar(
+            select(func.count(DirectMessage.id)).where(
+                DirectMessage.recipient_id == current_user.id,
+                DirectMessage.is_read.is_(False),
+            )
+        )
+        or 0
+    )
+    return {"unread_messages": cnt}
+
+
+@router.post("/conversations/{peer_username}/read")
+def mark_conversation_read(
+    peer_username: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    peer = db.scalar(select(User).where(User.username == peer_username.strip()))
+    if not peer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Peer user not found")
+    res = db.execute(
+        update(DirectMessage)
+        .where(
+            DirectMessage.sender_id == peer.id,
+            DirectMessage.recipient_id == current_user.id,
+            DirectMessage.is_read.is_(False),
+        )
+        .values(is_read=True)
+    )
+    db.commit()
+    return {"status": "ok", "updated": int(res.rowcount or 0)}
