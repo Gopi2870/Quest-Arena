@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -117,8 +117,50 @@ def _record_room_event(
 
 
 @router.get("/arena/rooms")
-def list_arena_rooms():
-    return [r.snapshot() for r in arena_manager.rooms.values()]
+def list_arena_rooms(
+    status_filter: str | None = Query(default=None),
+    q: str = Query(default=""),
+):
+    rooms = list(arena_manager.rooms.values())
+    if status_filter:
+        rooms = [r for r in rooms if r.status == status_filter.strip().lower()]
+    if q.strip():
+        needle = q.strip().lower()
+        rooms = [r for r in rooms if needle in r.title.lower() or needle in r.code.lower()]
+    return [r.snapshot() for r in rooms]
+
+
+@router.get("/arena/stats")
+def get_arena_stats(db: Session = Depends(get_db)):
+    rooms = list(arena_manager.rooms.values())
+    total_events = int(db.scalar(select(func.count(ArenaMatchEvent.id))) or 0)
+    return {
+        "total_rooms": len(rooms),
+        "live_rooms": sum(1 for r in rooms if r.status == "live"),
+        "waiting_rooms": sum(1 for r in rooms if r.status == "waiting"),
+        "finished_rooms": sum(1 for r in rooms if r.status == "finished"),
+        "total_active_players": sum(len(r.players) for r in rooms),
+        "total_recorded_events": total_events,
+    }
+
+
+@router.get("/arena/rooms/{room_code}/summary")
+def get_arena_room_summary(room_code: str, db: Session = Depends(get_db)):
+    norm = room_code.strip().upper()
+    room = arena_manager.rooms.get(norm)
+    if not room:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Arena room not found")
+    events_count = int(
+        db.scalar(select(func.count(ArenaMatchEvent.id)).where(ArenaMatchEvent.room_code == norm)) or 0
+    )
+    return {
+        "code": room.code,
+        "title": room.title,
+        "status": room.status,
+        "player_count": len(room.players),
+        "total_events": events_count,
+        "created_at": room.created_at,
+    }
 
 
 @router.post("/arena/rooms")
