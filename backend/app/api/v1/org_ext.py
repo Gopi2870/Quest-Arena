@@ -125,6 +125,47 @@ def add_cohort_member(
     return {"status": "added", "cohort_id": cohort_id, "user_id": payload.user_id}
 
 
+@router.get("/{org_id}/cohorts/{cohort_id}/members")
+def list_cohort_members(
+    org_id: int,
+    cohort_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id)
+    cohort = db.get(OrganizationCohort, cohort_id)
+    if not cohort or cohort.organization_id != org_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cohort not found")
+    rows = db.execute(
+        select(User.id, User.username, User.xp)
+        .join(CohortMember, CohortMember.user_id == User.id)
+        .where(CohortMember.cohort_id == cohort_id)
+        .order_by(User.xp.desc())
+    ).all()
+    return [{"user_id": r.id, "username": r.username, "xp": r.xp} for r in rows]
+
+
+@router.delete("/{org_id}/cohorts/{cohort_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_cohort_member(
+    org_id: int,
+    cohort_id: int,
+    user_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id, admin_only=True)
+    cohort = db.get(OrganizationCohort, cohort_id)
+    if not cohort or cohort.organization_id != org_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cohort not found")
+    cm = db.scalar(
+        select(CohortMember).where(CohortMember.cohort_id == cohort_id, CohortMember.user_id == user_id)
+    )
+    if not cm:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cohort member not found")
+    db.delete(cm)
+    db.commit()
+
+
 @router.get("/{org_id}/announcements", response_model=list[AnnouncementOut])
 def list_announcements(
     org_id: int,
@@ -158,3 +199,23 @@ def create_announcement(
     db.commit()
     db.refresh(ann)
     return ann
+
+
+@router.delete("/{org_id}/announcements/{announcement_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_announcement(
+    org_id: int,
+    announcement_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id, admin_only=True)
+    ann = db.scalar(
+        select(OrganizationAnnouncement).where(
+            OrganizationAnnouncement.id == announcement_id,
+            OrganizationAnnouncement.organization_id == org_id,
+        )
+    )
+    if not ann:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Announcement not found")
+    db.delete(ann)
+    db.commit()
