@@ -246,3 +246,35 @@ def review_quiz_session(
         "passed": session.passed,
         "items": items,
     }
+
+
+@router.get("/my-stats")
+def get_my_quiz_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sessions = list(
+        db.scalars(select(QuizSession).where(QuizSession.user_id == current_user.id)).all()
+    )
+    if not sessions:
+        return {
+            "total_sessions": 0,
+            "completed_sessions": 0,
+            "in_progress_sessions": 0,
+            "passed_sessions": 0,
+            "pass_rate": 0.0,
+            "average_score": 0.0,
+            "best_score": 0.0,
+        }
+    completed = [s for s in sessions if s.status != "in_progress"]
+    passed = [s for s in completed if s.passed]
+    scores = [float(s.score or 0.0) for s in completed]
+    return {
+        "total_sessions": len(sessions),
+        "completed_sessions": len(completed),
+        "in_progress_sessions": len(sessions) - len(completed),
+        "passed_sessions": len(passed),
+        "pass_rate": round((len(passed) / len(completed)) * 100.0, 2) if completed else 0.0,
+        "average_score": round(sum(scores) / len(scores), 2) if scores else 0.0,
+        "best_score": max(scores) if scores else 0.0,
+    }
