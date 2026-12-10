@@ -6,6 +6,7 @@ from app.api.v1 import (
     ai,
     ai_advanced,
     ai_v7,
+    ai_v21,
     analytics,
     analytics_v12,
     aptitude,
@@ -83,6 +84,7 @@ api_router.include_router(tournaments_v9.router)
 api_router.include_router(ai.router)
 api_router.include_router(ai_advanced.router)
 api_router.include_router(ai_v7.router)
+api_router.include_router(ai_v21.router)
 api_router.include_router(organizations.router)
 api_router.include_router(org_ext.router)
 api_router.include_router(org_v11.router)
