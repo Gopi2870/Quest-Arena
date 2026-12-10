@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.challenge import Submission
 from app.models.org_v11 import OrganizationDepartment, OrganizationInvitation
+from app.models.org_v24 import OrganizationAuditLog, OrganizationTenantConfig
 from app.models.organization import Organization, OrganizationMember, OrgMemberRole
 from app.models.user import User, UserRole
 
@@ -95,6 +96,19 @@ def create_department(
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Department already exists")
 
+    if payload.head_user_id is not None:
+        head_member = db.scalar(
+            select(OrganizationMember).where(
+                OrganizationMember.organization_id == org_id,
+                OrganizationMember.user_id == payload.head_user_id,
+            )
+        )
+        if not head_member:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Department head must be a member of the organization",
+            )
+
     dept = OrganizationDepartment(
         organization_id=org_id,
         name=payload.name.strip(),
@@ -102,6 +116,17 @@ def create_department(
         head_user_id=payload.head_user_id,
     )
     db.add(dept)
+    db.flush()
+    db.add(
+        OrganizationAuditLog(
+            organization_id=org_id,
+            actor_id=current_user.id,
+            action="org.department.created",
+            target_type="department",
+            target_id=dept.id,
+            details={"name": dept.name, "head_user_id": dept.head_user_id},
+        )
+    )
     db.commit()
     db.refresh(dept)
     return {"id": dept.id, "organization_id": dept.organization_id, "name": dept.name}
@@ -139,7 +164,12 @@ def create_invitation(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_org_membership(db, org_id, current_user, admin_only=True)
+    actor_member = _require_org_membership(db, org_id, current_user, admin_only=True)
+    if payload.role == OrgMemberRole.OWNER and current_user.role != UserRole.ADMIN and (
+        not actor_member or actor_member.role != OrgMemberRole.OWNER
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only org owner can invite as owner")
+
     inv = OrganizationInvitation(
         organization_id=org_id,
         invited_email=payload.invited_email.lower(),
@@ -149,6 +179,17 @@ def create_invitation(
         invited_by=current_user.id,
     )
     db.add(inv)
+    db.flush()
+    db.add(
+        OrganizationAuditLog(
+            organization_id=org_id,
+            actor_id=current_user.id,
+            action="org.invitation.created",
+            target_type="invitation",
+            target_id=inv.id,
+            details={"invited_email": inv.invited_email, "role": inv.role.value},
+        )
+    )
     db.commit()
     db.refresh(inv)
     return {
@@ -159,6 +200,37 @@ def create_invitation(
         "token": inv.token,
         "status": inv.status,
     }
+
+
+@router.delete("/{org_id}/invitations/{invitation_id}")
+def revoke_invitation(
+    org_id: int,
+    invitation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_membership(db, org_id, current_user, admin_only=True)
+    inv = db.scalar(
+        select(OrganizationInvitation).where(
+            OrganizationInvitation.id == invitation_id,
+            OrganizationInvitation.organization_id == org_id,
+        )
+    )
+    if not inv:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found in organization")
+    inv.status = "revoked"
+    db.add(
+        OrganizationAuditLog(
+            organization_id=org_id,
+            actor_id=current_user.id,
+            action="org.invitation.revoked",
+            target_type="invitation",
+            target_id=inv.id,
+            details={"invited_email": inv.invited_email},
+        )
+    )
+    db.commit()
+    return {"status": "revoked", "id": inv.id}
 
 
 @router.post("/invitations/accept")
@@ -183,10 +255,34 @@ def accept_invitation(
         )
     )
     if not existing:
+        cfg = db.scalar(
+            select(OrganizationTenantConfig).where(OrganizationTenantConfig.organization_id == inv.organization_id)
+        )
+        if cfg:
+            member_count = db.scalar(
+                select(func.count(OrganizationMember.id)).where(
+                    OrganizationMember.organization_id == inv.organization_id
+                )
+            ) or 0
+            if member_count >= cfg.max_members:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Organization member capacity reached",
+                )
         db.add(OrganizationMember(organization_id=inv.organization_id, user_id=current_user.id, role=inv.role))
 
     inv.status = "accepted"
     db.add(inv)
+    db.add(
+        OrganizationAuditLog(
+            organization_id=inv.organization_id,
+            actor_id=current_user.id,
+            action="org.invitation.accepted",
+            target_type="invitation",
+            target_id=inv.id,
+            details={"role": inv.role.value},
+        )
+    )
     db.commit()
     return {"status": "accepted", "organization_id": inv.organization_id, "role": inv.role.value}
 
