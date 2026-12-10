@@ -2,6 +2,11 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.24.0] - Phase 24 Organization & Enterprise Expansion
+- Added `AssessmentCampaign`, `OrganizationTenantConfig`, and `OrganizationAuditLog` models in `backend/app/models/org_v24.py` and migration `0034_org_enterprise_v24`.
+- Added `/api/v1/organizations/v2/{org_id}/bulk-onboard`, `/campaigns`, `/config`, `/audit-logs`, and `/export.csv` with strict tenant isolation in `backend/app/api/v1/org_v24.py`.
+- Added `backend/tests/test_org_enterprise_v24.py` verifying bulk onboarding, campaigns, tenant config, audit logs, CSV export, and cross-organization isolation (69 backend tests).
+
 ## [v2.23.0] - Phase 23 Tournament & Competitive Gaming
 - Added `TournamentDivision`, `MatchSchedule`, and `MatchDispute` models in `backend/app/models/tournament_v23.py` and migration `0033_tournaments_v23`.
 - Added `/api/v1/tournaments/v2/{id}/divisions`, `/matches/{match_id}/schedule`, `/matches/{match_id}/disputes`, `/{id}/disputes`, `/disputes/{id}/resolve` (transactional winner override), and `/matches/history` in `backend/app/api/v1/tournaments_v23.py`.
