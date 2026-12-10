@@ -2,6 +2,11 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.23.0] - Phase 23 Tournament & Competitive Gaming
+- Added `TournamentDivision`, `MatchSchedule`, and `MatchDispute` models in `backend/app/models/tournament_v23.py` and migration `0033_tournaments_v23`.
+- Added `/api/v1/tournaments/v2/{id}/divisions`, `/matches/{match_id}/schedule`, `/matches/{match_id}/disputes`, `/{id}/disputes`, `/disputes/{id}/resolve` (transactional winner override), and `/matches/history` in `backend/app/api/v1/tournaments_v23.py`.
+- Added `backend/tests/test_tournaments_v23.py` (68 backend tests).
+
 ## [v2.22.0] - Phase 22 Advanced Coding & Assessment Engines
 - Added multi-language sandbox profile registry (`python`, `javascript`, `typescript`, `cpp`, `java`, `go`, `rust`) and pre-flight static safety check (`scan_submission_safety`) in `backend/app/services/sandbox_registry.py`.
 - Added 4-token shingle Jaccard plagiarism/similarity detector (`compute_code_similarity`, `check_challenge_similarity`) in `backend/app/services/plagiarism_service.py`.
