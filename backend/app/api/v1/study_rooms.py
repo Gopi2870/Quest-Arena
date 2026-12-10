@@ -1,9 +1,9 @@
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -90,9 +90,32 @@ def _require_room_member(db: Session, room_id: int, user_id: int) -> StudyRoom:
 
 
 @router.get("", response_model=list[StudyRoomOut])
-def list_study_rooms(db: Session = Depends(get_db)):
+def list_study_rooms(
+    topic: str | None = Query(default=None),
+    q: str = Query(default=""),
+    db: Session = Depends(get_db),
+):
+    stmt = select(StudyRoom).where(StudyRoom.is_active.is_(True))
+    if topic and topic.strip():
+        stmt = stmt.where(StudyRoom.topic.ilike(f"%{topic.strip()}%"))
+    if q.strip():
+        needle = f"%{q.strip()}%"
+        stmt = stmt.where(or_(StudyRoom.title.ilike(needle), StudyRoom.topic.ilike(needle)))
+    return list(db.scalars(stmt.order_by(StudyRoom.created_at.desc())).all())
+
+
+@router.get("/my", response_model=list[StudyRoomOut])
+def list_my_study_rooms(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     return list(
-        db.scalars(select(StudyRoom).where(StudyRoom.is_active.is_(True)).order_by(StudyRoom.created_at.desc())).all()
+        db.scalars(
+            select(StudyRoom)
+            .join(StudyRoomParticipant, StudyRoomParticipant.room_id == StudyRoom.id)
+            .where(StudyRoomParticipant.user_id == current_user.id)
+            .order_by(StudyRoom.created_at.desc())
+        ).all()
     )
 
 
@@ -286,3 +309,41 @@ def close_study_room(
     db.commit()
     db.refresh(room)
     return room
+
+
+@router.get("/{room_id}/summary")
+def get_study_room_summary(
+    room_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    room = _require_room_member(db, room_id, current_user.id)
+    participants_count = int(
+        db.scalar(select(func.count(StudyRoomParticipant.id)).where(StudyRoomParticipant.room_id == room_id)) or 0
+    )
+    notes_count = int(
+        db.scalar(select(func.count(StudyRoomNote.id)).where(StudyRoomNote.room_id == room_id)) or 0
+    )
+    tasks_total = int(
+        db.scalar(select(func.count(StudyRoomTask.id)).where(StudyRoomTask.room_id == room_id)) or 0
+    )
+    tasks_completed = int(
+        db.scalar(
+            select(func.count(StudyRoomTask.id)).where(
+                StudyRoomTask.room_id == room_id,
+                StudyRoomTask.completed.is_(True),
+            )
+        )
+        or 0
+    )
+    return {
+        "room_id": room.id,
+        "title": room.title,
+        "topic": room.topic,
+        "is_active": room.is_active,
+        "participants_count": participants_count,
+        "max_participants": room.max_participants,
+        "notes_count": notes_count,
+        "tasks_total": tasks_total,
+        "tasks_completed": tasks_completed,
+    }
