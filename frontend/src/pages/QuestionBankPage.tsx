@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BookOpen, Brain, Plus } from "lucide-react";
+import { BookOpen, Brain, Plus, Shuffle } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
@@ -70,6 +70,13 @@ export function QuestionBankPage() {
     void load().catch(() => {});
   }, []);
 
+  const handleRandomSet = async () => {
+    const qs = difficultyFilter ? `&difficulty=${encodeURIComponent(difficultyFilter)}` : "";
+    const randomItems = await apiRequest<QBItem[]>(`/question-bank/random-set?count=5${qs}`);
+    setItems(randomItems);
+    setNotice(`Loaded ${randomItems.length} randomized practice question(s).`);
+  };
+
   const handleStartPractice = async () => {
     setPracticeResult(null);
     const res = await apiRequest<{ session_id: number; questions: PracticeQuestion[] }>("/aptitude/practice/start", {
@@ -138,6 +145,9 @@ export function QuestionBankPage() {
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
           </select>
+          <Button variant="secondary" size="sm" onClick={() => void handleRandomSet()}>
+            <Shuffle className="w-3.5 h-3.5" /> Random Set
+          </Button>
         </div>
       </div>
 
