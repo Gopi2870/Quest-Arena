@@ -1,9 +1,11 @@
+import csv
 import hashlib
 import hmac
+import io
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -51,6 +53,11 @@ class PromoCodeCreate(BaseModel):
     code: str = Field(min_length=3, max_length=32)
     discount_percent: int = Field(default=20, ge=5, le=90)
     max_uses: int = Field(default=100, ge=1, le=10000)
+
+
+class PromoValidateRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=32)
+    tier: SubscriptionTier = SubscriptionTier.PRO
 
 
 class SubscriptionOut(BaseModel):
@@ -163,6 +170,63 @@ def create_promo_code(
     return {"id": promo.id, "code": promo.code, "discount_percent": promo.discount_percent}
 
 
+@router.get("/promo-codes")
+def list_promo_codes(
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    rows = list(db.scalars(select(PromoCode).order_by(PromoCode.id.desc())).all())
+    return [
+        {
+            "id": p.id,
+            "code": p.code,
+            "discount_percent": p.discount_percent,
+            "max_uses": p.max_uses,
+            "used_count": p.used_count,
+            "is_active": p.is_active,
+        }
+        for p in rows
+    ]
+
+
+@router.post("/promo-codes/validate")
+def validate_promo_code(
+    payload: PromoValidateRequest,
+    _: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    norm = payload.code.strip().upper()
+    promo = db.scalar(
+        select(PromoCode).where(PromoCode.code == norm, PromoCode.is_active.is_(True))
+    )
+    if not promo or promo.used_count >= promo.max_uses:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired promo code")
+    original_cents = int(PLANS[payload.tier]["price_monthly_cents"])
+    discounted_cents = int(round(original_cents * (1.0 - promo.discount_percent / 100.0)))
+    return {
+        "valid": True,
+        "code": promo.code,
+        "discount_percent": promo.discount_percent,
+        "original_cents": original_cents,
+        "discounted_cents": discounted_cents,
+    }
+
+
+@router.post("/promo-codes/{promo_id}/deactivate")
+def deactivate_promo_code(
+    promo_id: int,
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    promo = db.get(PromoCode, promo_id)
+    if not promo:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Promo code not found")
+    promo.is_active = False
+    db.add(promo)
+    db.commit()
+    return {"id": promo.id, "code": promo.code, "is_active": promo.is_active}
+
+
 @router.post("/webhook/stripe")
 async def stripe_webhook(
     request: Request,
@@ -195,3 +259,22 @@ def cancel_subscription(current_user: User = Depends(get_current_user), db: Sess
 def list_invoices(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     stmt = select(Invoice).where(Invoice.user_id == current_user.id).order_by(Invoice.created_at.desc())
     return list(db.scalars(stmt).all())
+
+
+@router.get("/invoices/export")
+def export_invoices_csv(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = list(
+        db.scalars(select(Invoice).where(Invoice.user_id == current_user.id).order_by(Invoice.created_at.desc())).all()
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["invoice_id", "tier", "amount_cents", "currency", "status", "created_at"])
+    for inv in rows:
+        writer.writerow(
+            [inv.id, inv.tier.value, inv.amount_cents, inv.currency, inv.status, inv.created_at.isoformat()]
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="questarena_invoices.csv"'},
+    )

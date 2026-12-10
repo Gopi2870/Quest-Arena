@@ -65,6 +65,7 @@ from app.models.rewards_v2 import RewardCatalogItem, RewardRedemption, RewardRul
 from app.models.season import Season, SeasonStanding
 from app.models.snippet import CodeSnippet
 from app.models.solution import SharedSolution
+from app.models.solution_votes_pr32 import SolutionVote
 from app.models.study_room import StudyRoom, StudyRoomNote, StudyRoomParticipant
 from app.models.study_room_tasks_pr26 import StudyRoomTask, StudyRoomTimer
 from app.models.team_ext import TeamMessage
@@ -197,4 +198,5 @@ __all__ = [
     "MentorshipGoal",
     "StudyRoomTask",
     "StudyRoomTimer",
+    "SolutionVote",
 ]

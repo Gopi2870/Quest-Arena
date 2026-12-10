@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -110,6 +110,110 @@ def mark_direct_message_read(
     return {"id": msg.id, "is_read": True}
 
 
+@router.get("/messages/sent")
+def get_sent_messages(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(DirectMessage, User.username)
+        .join(User, User.id == DirectMessage.recipient_id)
+        .where(DirectMessage.sender_id == current_user.id)
+        .order_by(desc(DirectMessage.created_at))
+        .limit(50)
+    ).all()
+    return [
+        {
+            "id": m.id,
+            "recipient_id": m.recipient_id,
+            "recipient_username": uname,
+            "subject": m.subject,
+            "body": m.body,
+            "is_read": m.is_read,
+            "created_at": m.created_at.isoformat(),
+        }
+        for m, uname in rows
+    ]
+
+
+@router.get("/conversations")
+def list_conversations(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    messages = list(
+        db.scalars(
+            select(DirectMessage)
+            .where(
+                or_(
+                    DirectMessage.sender_id == current_user.id,
+                    DirectMessage.recipient_id == current_user.id,
+                )
+            )
+            .order_by(desc(DirectMessage.created_at))
+            .limit(200)
+        ).all()
+    )
+    threads: dict[int, dict] = {}
+    peer_ids: set[int] = set()
+    for m in messages:
+        peer_id = m.recipient_id if m.sender_id == current_user.id else m.sender_id
+        peer_ids.add(peer_id)
+        if peer_id not in threads:
+            threads[peer_id] = {
+                "peer_id": peer_id,
+                "last_message": m.body[:120],
+                "last_message_at": m.created_at.isoformat(),
+                "unread_count": 0,
+            }
+        if m.recipient_id == current_user.id and not m.is_read:
+            threads[peer_id]["unread_count"] += 1
+    usernames = (
+        dict(db.execute(select(User.id, User.username).where(User.id.in_(peer_ids))).all())
+        if peer_ids
+        else {}
+    )
+    return [
+        {"peer_username": usernames.get(pid, f"user-{pid}"), **info}
+        for pid, info in threads.items()
+    ]
+
+
+@router.get("/conversations/{peer_username}")
+def get_conversation_thread(
+    peer_username: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    peer = db.scalar(select(User).where(User.username == peer_username.strip()))
+    if not peer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Peer user not found")
+    rows = list(
+        db.scalars(
+            select(DirectMessage)
+            .where(
+                or_(
+                    (DirectMessage.sender_id == current_user.id) & (DirectMessage.recipient_id == peer.id),
+                    (DirectMessage.sender_id == peer.id) & (DirectMessage.recipient_id == current_user.id),
+                )
+            )
+            .order_by(DirectMessage.created_at.asc(), DirectMessage.id.asc())
+        ).all()
+    )
+    return [
+        {
+            "id": m.id,
+            "sender_id": m.sender_id,
+            "recipient_id": m.recipient_id,
+            "subject": m.subject,
+            "body": m.body,
+            "is_read": m.is_read,
+            "created_at": m.created_at.isoformat(),
+        }
+        for m in rows
+    ]
+
+
 @router.post("/reminders", status_code=status.HTTP_201_CREATED)
 def schedule_reminder(
     payload: ReminderCreateRequest,
@@ -190,3 +294,16 @@ def dispatch_due_reminders(
         dispatched_ids.append(r.id)
     db.commit()
     return {"dispatched_count": len(dispatched_ids), "dispatched_ids": dispatched_ids}
+
+
+@router.delete("/reminders/{reminder_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_reminder(
+    reminder_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rem = db.get(ScheduledReminder, reminder_id)
+    if not rem or rem.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reminder not found")
+    db.delete(rem)
+    db.commit()
