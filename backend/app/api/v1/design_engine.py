@@ -383,3 +383,94 @@ def get_design_rubric_summary(submission_id: int, db: Session = Depends(get_db))
             k: round(sum(vals) / len(vals), 2) for k, vals in criteria_buckets.items()
         },
     }
+
+
+@router.get("/submissions/my")
+def list_my_design_submissions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(Submission, Challenge.title)
+        .join(Challenge, Challenge.id == Submission.challenge_id)
+        .where(
+            Submission.user_id == current_user.id,
+            Submission.category == ChallengeCategory.DESIGN,
+        )
+        .order_by(desc(Submission.submitted_at))
+    ).all()
+    if not rows:
+        return []
+    sub_ids = [s.id for s, _ in rows]
+    asset_counts = dict(
+        db.execute(
+            select(DesignSubmissionAsset.submission_id, func.count(DesignSubmissionAsset.id))
+            .where(DesignSubmissionAsset.submission_id.in_(sub_ids))
+            .group_by(DesignSubmissionAsset.submission_id)
+        ).all()
+    )
+    open_rev_counts = dict(
+        db.execute(
+            select(DesignRevisionRequest.submission_id, func.count(DesignRevisionRequest.id))
+            .where(
+                DesignRevisionRequest.submission_id.in_(sub_ids),
+                DesignRevisionRequest.resolved.is_(False),
+            )
+            .group_by(DesignRevisionRequest.submission_id)
+        ).all()
+    )
+    return [
+        {
+            "submission_id": s.id,
+            "challenge_id": s.challenge_id,
+            "challenge_title": ch_title,
+            "status": s.status.value,
+            "score": s.score,
+            "assets_count": int(asset_counts.get(s.id, 0)),
+            "open_revisions_count": int(open_rev_counts.get(s.id, 0)),
+            "submitted_at": s.submitted_at.isoformat(),
+        }
+        for s, ch_title in rows
+    ]
+
+
+@router.get("/submissions/my/summary")
+def get_my_design_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    subs = list(
+        db.scalars(
+            select(Submission).where(
+                Submission.user_id == current_user.id,
+                Submission.category == ChallengeCategory.DESIGN,
+            )
+        ).all()
+    )
+    if not subs:
+        return {
+            "total_submissions": 0,
+            "reviewed_count": 0,
+            "pending_count": 0,
+            "average_score": 0.0,
+            "open_revisions_count": 0,
+        }
+    sub_ids = [s.id for s in subs]
+    reviewed = [s for s in subs if s.status.value in ("reviewed", "graded")]
+    open_revs = int(
+        db.scalar(
+            select(func.count(DesignRevisionRequest.id)).where(
+                DesignRevisionRequest.submission_id.in_(sub_ids),
+                DesignRevisionRequest.resolved.is_(False),
+            )
+        )
+        or 0
+    )
+    avg_score = round(sum(s.score for s in reviewed) / len(reviewed), 2) if reviewed else 0.0
+    return {
+        "total_submissions": len(subs),
+        "reviewed_count": len(reviewed),
+        "pending_count": len(subs) - len(reviewed),
+        "average_score": avg_score,
+        "open_revisions_count": open_revs,
+    }

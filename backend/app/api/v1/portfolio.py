@@ -2,9 +2,9 @@ import hashlib
 import html
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -139,3 +139,58 @@ def get_my_portfolio(current_user: User = Depends(get_current_user), db: Session
         "certificates": [CertificateOut.model_validate(c) for c in certs],
         "badges": [{"code": b.code, "name": b.name, "description": b.description} for b in badges],
     }
+
+
+@router.get("/certificates/my", response_model=list[CertificateOut])
+def list_my_certificates(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return list(
+        db.scalars(
+            select(Certificate)
+            .where(Certificate.user_id == current_user.id)
+            .order_by(Certificate.issued_at.desc())
+        ).all()
+    )
+
+
+@router.get("/directory")
+def search_portfolio_directory(
+    q: str = Query(default="", max_length=80),
+    limit: int = Query(default=20, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    stmt = select(User).where(User.is_active.is_(True))
+    if q.strip():
+        needle = f"%{q.strip()}%"
+        stmt = stmt.where(or_(User.username.ilike(needle), User.full_name.ilike(needle)))
+    users = list(db.scalars(stmt.order_by(User.xp.desc(), User.id.asc()).limit(limit)).all())
+    if not users:
+        return []
+    user_ids = [u.id for u in users]
+    cert_counts = dict(
+        db.execute(
+            select(Certificate.user_id, func.count(Certificate.id))
+            .where(Certificate.user_id.in_(user_ids))
+            .group_by(Certificate.user_id)
+        ).all()
+    )
+    badge_counts = dict(
+        db.execute(
+            select(UserBadge.user_id, func.count(UserBadge.id))
+            .where(UserBadge.user_id.in_(user_ids))
+            .group_by(UserBadge.user_id)
+        ).all()
+    )
+    return [
+        {
+            "username": u.username,
+            "full_name": u.full_name,
+            "level": u.level,
+            "xp": u.xp,
+            "certificates_count": int(cert_counts.get(u.id, 0)),
+            "badges_count": int(badge_counts.get(u.id, 0)),
+        }
+        for u in users
+    ]
