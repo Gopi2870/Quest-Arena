@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -279,3 +279,52 @@ def complete_session(
     db.commit()
     db.refresh(sess)
     return sess
+
+
+@router.get("/stats")
+def get_mentorship_stats(db: Session = Depends(get_db)):
+    total_mentors = int(db.scalar(select(func.count(MentorProfile.id))) or 0)
+    available_mentors = int(
+        db.scalar(select(func.count(MentorProfile.id)).where(MentorProfile.is_available.is_(True))) or 0
+    )
+    total_sessions = int(db.scalar(select(func.count(MentorshipSession.id))) or 0)
+    completed_sessions = int(
+        db.scalar(
+            select(func.count(MentorshipSession.id)).where(MentorshipSession.status == MentorshipStatus.COMPLETED)
+        )
+        or 0
+    )
+    pending_sessions = int(
+        db.scalar(
+            select(func.count(MentorshipSession.id)).where(MentorshipSession.status == MentorshipStatus.REQUESTED)
+        )
+        or 0
+    )
+    return {
+        "total_mentors": total_mentors,
+        "available_mentors": available_mentors,
+        "total_sessions": total_sessions,
+        "completed_sessions": completed_sessions,
+        "pending_sessions": pending_sessions,
+    }
+
+
+@router.get("/my-summary")
+def get_my_mentorship_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    profile = db.scalar(select(MentorProfile).where(MentorProfile.user_id == current_user.id))
+    as_mentor = list(db.scalars(select(MentorshipSession).where(MentorshipSession.mentor_user_id == current_user.id)).all())
+    as_mentee = list(db.scalars(select(MentorshipSession).where(MentorshipSession.mentee_user_id == current_user.id)).all())
+    completed_mentor = [s for s in as_mentor if s.status == MentorshipStatus.COMPLETED]
+    completed_mentee = [s for s in as_mentee if s.status == MentorshipStatus.COMPLETED]
+    return {
+        "user_id": current_user.id,
+        "is_mentor": profile is not None,
+        "is_available": bool(profile.is_available) if profile else False,
+        "sessions_as_mentor": len(as_mentor),
+        "sessions_as_mentee": len(as_mentee),
+        "completed_sessions": len(completed_mentor) + len(completed_mentee),
+        "xp_earned_as_mentor": sum(s.xp_bounty for s in completed_mentor),
+    }
