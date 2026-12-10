@@ -293,3 +293,93 @@ def get_design_review_history(submission_id: int, db: Session = Depends(get_db))
             for rv in revisions
         ],
     }
+
+
+@router.get("/submissions/{submission_id}/versions")
+def get_design_submission_versions(submission_id: int, db: Session = Depends(get_db)):
+    sub = db.get(Submission, submission_id)
+    if not sub or sub.category != ChallengeCategory.DESIGN:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Design submission not found")
+    assets = list(
+        db.scalars(
+            select(DesignSubmissionAsset)
+            .where(DesignSubmissionAsset.submission_id == submission_id)
+            .order_by(DesignSubmissionAsset.version_number.asc())
+        ).all()
+    )
+    return {
+        "submission_id": submission_id,
+        "version_count": len(assets),
+        "latest_version": assets[-1].version_number if assets else 0,
+        "assets": [
+            {
+                "id": a.id,
+                "version_number": a.version_number,
+                "file_name": a.file_name,
+                "mime_type": a.mime_type,
+                "file_size_bytes": a.file_size_bytes,
+                "asset_url": a.asset_url,
+                "notes": a.notes,
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in assets
+        ],
+    }
+
+
+@router.post("/submissions/{submission_id}/revision-request/{revision_id}/resolve")
+def resolve_design_revision(
+    submission_id: int,
+    revision_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sub = db.get(Submission, submission_id)
+    if not sub or sub.category != ChallengeCategory.DESIGN:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Design submission not found")
+    if sub.user_id != current_user.id and current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only submission owner can resolve revisions")
+    rev = db.scalar(
+        select(DesignRevisionRequest).where(
+            DesignRevisionRequest.id == revision_id,
+            DesignRevisionRequest.submission_id == submission_id,
+        )
+    )
+    if not rev:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Revision request not found")
+    rev.resolved = True
+    db.add(rev)
+    db.commit()
+    db.refresh(rev)
+    return {"id": rev.id, "submission_id": rev.submission_id, "resolved": rev.resolved}
+
+
+@router.get("/submissions/{submission_id}/rubric-summary")
+def get_design_rubric_summary(submission_id: int, db: Session = Depends(get_db)):
+    sub = db.get(Submission, submission_id)
+    if not sub or sub.category != ChallengeCategory.DESIGN:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Design submission not found")
+    reviews = list(
+        db.scalars(select(DesignReview).where(DesignReview.submission_id == submission_id)).all()
+    )
+    if not reviews:
+        return {
+            "submission_id": submission_id,
+            "review_count": 0,
+            "average_total_score": 0.0,
+            "criteria_averages": {},
+        }
+    totals = [float(r.total_score) for r in reviews]
+    criteria_buckets: dict[str, list[float]] = {}
+    for r in reviews:
+        for k, v in (r.rubric_scores or {}).items():
+            if isinstance(v, (int, float)):
+                criteria_buckets.setdefault(k, []).append(float(v))
+    return {
+        "submission_id": submission_id,
+        "review_count": len(reviews),
+        "average_total_score": round(sum(totals) / len(totals), 2),
+        "criteria_averages": {
+            k: round(sum(vals) / len(vals), 2) for k, vals in criteria_buckets.items()
+        },
+    }
