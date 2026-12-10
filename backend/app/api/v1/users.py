@@ -168,8 +168,18 @@ def change_password(
 ):
     if not verify_password(payload.current_password, current_user.hashed_password):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must differ from current password",
+        )
     current_user.hashed_password = hash_password(payload.new_password)
     db.add(current_user)
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == current_user.id, UserSession.is_revoked.is_(False))
+        .values(is_revoked=True)
+    )
     record_audit_event(
         db,
         action="auth.password_changed",
@@ -192,6 +202,9 @@ def list_api_keys(current_user: User = Depends(get_current_user), db: Session = 
     return list(db.scalars(stmt).all())
 
 
+ALLOWED_API_KEY_SCOPES = {"read", "write", "submit", "submissions", "analytics"}
+
+
 @router.post("/users/me/api-keys", response_model=APIKeyCreatedOut, status_code=status.HTTP_201_CREATED)
 def create_api_key(
     payload: APIKeyCreate,
@@ -199,6 +212,23 @@ def create_api_key(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    invalid_scopes = [s for s in payload.scopes if s not in ALLOWED_API_KEY_SCOPES]
+    if not payload.scopes or invalid_scopes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported API key scopes: {invalid_scopes}",
+        )
+    active_count = (
+        db.scalar(
+            select(func.count(UserAPIKey.id)).where(
+                UserAPIKey.user_id == current_user.id,
+                UserAPIKey.is_active.is_(True),
+            )
+        )
+        or 0
+    )
+    if active_count >= 10:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Maximum active API keys (10) reached")
     raw_secret = f"qa_live_{secrets.token_urlsafe(24)}"
     key_prefix = raw_secret[:12]
     key_hash = hashlib.sha256(raw_secret.encode("utf-8")).hexdigest()
@@ -249,6 +279,52 @@ def delete_api_key(
         request=request,
     )
     db.commit()
+
+
+@router.get("/users/me/security-activity")
+def get_my_security_activity(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    events = list(
+        db.scalars(
+            select(AuditLog)
+            .where(AuditLog.user_id == current_user.id)
+            .order_by(AuditLog.created_at.desc())
+            .limit(25)
+        ).all()
+    )
+    active_sessions = (
+        db.scalar(
+            select(func.count(UserSession.id)).where(
+                UserSession.user_id == current_user.id,
+                UserSession.is_revoked.is_(False),
+            )
+        )
+        or 0
+    )
+    active_keys = (
+        db.scalar(
+            select(func.count(UserAPIKey.id)).where(
+                UserAPIKey.user_id == current_user.id,
+                UserAPIKey.is_active.is_(True),
+            )
+        )
+        or 0
+    )
+    return {
+        "active_sessions": int(active_sessions),
+        "active_api_keys": int(active_keys),
+        "events": [
+            {
+                "id": ev.id,
+                "action": ev.action,
+                "resource_type": ev.resource_type,
+                "created_at": ev.created_at.isoformat(),
+            }
+            for ev in events
+        ],
+    }
 
 
 @router.get("/users/{username}", response_model=PublicProfileOut)
