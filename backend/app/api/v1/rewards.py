@@ -182,3 +182,40 @@ def get_referral_leaderboard(db: Session = Depends(get_db)):
         }
         for idx, r in enumerate(rows, start=1)
     ]
+
+
+@router.get("/referrals/validate/{referral_code}")
+def validate_referral_code(referral_code: str, db: Session = Depends(get_db)):
+    invite = db.scalar(
+        select(ReferralInvite).where(ReferralInvite.referral_code == referral_code.strip().upper())
+    )
+    if not invite:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid referral code")
+    already_redeemed = invite.redeemed_by_user_id is not None
+    return {
+        "referral_code": invite.referral_code,
+        "valid": not already_redeemed,
+        "already_redeemed": already_redeemed,
+        "bonus_xp": invite.bonus_xp,
+    }
+
+
+@router.get("/referrals/my")
+def list_my_referrals(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = list(
+        db.scalars(
+            select(ReferralInvite)
+            .where(ReferralInvite.referrer_id == current_user.id)
+            .order_by(ReferralInvite.id.desc())
+        ).all()
+    )
+    return [
+        {
+            "id": r.id,
+            "referral_code": r.referral_code,
+            "bonus_xp": r.bonus_xp,
+            "redeemed": r.redeemed_by_user_id is not None,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
