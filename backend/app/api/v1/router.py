@@ -26,6 +26,7 @@ from app.api.v1 import (
     evaluator,
     gamification,
     gamification_v8,
+    jobs_v31,
     matchmaking,
     mentorship,
     notifications,
@@ -102,3 +103,4 @@ api_router.include_router(billing_v14.router)
 api_router.include_router(realtime.router)
 api_router.include_router(system_v19.router)
 api_router.include_router(security_v26.router)
+api_router.include_router(jobs_v31.router)
