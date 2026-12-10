@@ -61,6 +61,9 @@ export function TournamentsPage() {
   const [matchHistory, setMatchHistory] = useState<
     Array<{ match_id: number; tournament_id: number; round_number: number; winner_team_id: number | null }>
   >([]);
+  const [divisions, setDivisions] = useState<Array<{ id: number; name: string; min_elo: number; max_elo: number }>>([]);
+  const [disputeMatchId, setDisputeMatchId] = useState("");
+  const [disputeReason, setDisputeReason] = useState("");
 
   const load = async () => {
     const [data, history] = await Promise.all([
@@ -89,14 +92,29 @@ export function TournamentsPage() {
   };
 
   const selectTournament = async (id: number) => {
-    const [detail, league, stats] = await Promise.all([
+    const [detail, league, stats, divs] = await Promise.all([
       apiRequest<TournamentDetail>(`/tournaments/${id}`),
       apiRequest<{ standings: LeagueRow[] }>(`/tournaments/${id}/league-table`).catch(() => ({ standings: [] })),
       apiRequest<TournamentAnalytics>(`/tournaments/${id}/analytics`).catch(() => null),
+      apiRequest<Array<{ id: number; name: string; min_elo: number; max_elo: number }>>(
+        `/tournaments/v2/${id}/divisions`
+      ).catch(() => []),
     ]);
     setSelected(detail);
     setLeagueTable(league.standings);
     setTAnalytics(stats);
+    setDivisions(divs);
+  };
+
+  const handleRaiseDispute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!disputeMatchId || !disputeReason.trim()) return;
+    await apiRequest(`/tournaments/v2/matches/${disputeMatchId}/disputes`, {
+      method: "POST",
+      body: JSON.stringify({ reason: disputeReason.trim() }),
+    });
+    setDisputeReason("");
+    setMessage(`Dispute submitted for Match #${disputeMatchId}.`);
   };
 
   const handleRegisterTeam = async () => {
@@ -292,6 +310,42 @@ export function TournamentsPage() {
               </div>
             </div>
           )}
+
+          {divisions.length > 0 && (
+            <div className="space-y-2 pt-3 border-t border-slate-800">
+              <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Skill Divisions</h3>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {divisions.map((d) => (
+                  <span key={d.id} className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800">
+                    <strong>{d.name}</strong> ({d.min_elo}–{d.max_elo} ELO)
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleRaiseDispute} className="flex flex-wrap gap-2 pt-3 border-t border-slate-800 text-xs">
+            <input
+              type="number"
+              placeholder="Match ID"
+              value={disputeMatchId}
+              onChange={(e) => setDisputeMatchId(e.target.value)}
+              className="w-28 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700"
+            />
+            <input
+              type="text"
+              placeholder="Dispute reason..."
+              value={disputeReason}
+              onChange={(e) => setDisputeReason(e.target.value)}
+              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700"
+            />
+            <button
+              type="submit"
+              className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-semibold"
+            >
+              Raise Match Dispute
+            </button>
+          </form>
         </div>
       )}
 
