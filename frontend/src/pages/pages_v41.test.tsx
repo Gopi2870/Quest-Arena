@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
+import { Layout } from "../components/Layout";
 import { ProtectedRoute } from "../components/ProtectedRoute";
 import { AnalyticsPage } from "./AnalyticsPage";
 import { AdminDashboardPage } from "./AdminDashboardPage";
@@ -167,5 +168,52 @@ describe("Phase 41 Frontend Integration & RBAC Tests", () => {
     });
     expect(screen.getByText("Access Restricted")).toBeInTheDocument();
     expect(screen.queryByText("Secret Admin Panel")).not.toBeInTheDocument();
+  });
+
+  it("renders unread notification badge and Aptitude nav link in Layout", async () => {
+    localStorage.setItem("qa_access_token", "fake-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/auth/me")) {
+          return new Response(
+            JSON.stringify({
+              id: 2,
+              email: "u@questarena.dev",
+              username: "badge_user",
+              full_name: "Badge User",
+              role: "user",
+              bio: "",
+              xp: 100,
+              level: 1,
+              streak_days: 1,
+              is_active: true,
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/notifications")) {
+          return new Response(
+            JSON.stringify([{ is_read: false }, { is_read: false }, { is_read: true }]),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify([]), { status: 200 });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <Layout />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("2 unread notifications")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("link", { name: "Aptitude" })).toHaveAttribute("href", "/aptitude");
   });
 });
