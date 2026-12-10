@@ -52,6 +52,7 @@ class NotificationPrefUpdate(BaseModel):
 @router.get("", response_model=NotificationFeedOut)
 def list_notifications(
     unread_only: bool = Query(default=False),
+    category: NotificationCategory | None = Query(default=None),
     limit: int = Query(default=30, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -59,6 +60,8 @@ def list_notifications(
     stmt = select(Notification).where(Notification.user_id == current_user.id)
     if unread_only:
         stmt = stmt.where(Notification.is_read.is_(False))
+    if category is not None:
+        stmt = stmt.where(Notification.category == category)
     items = list(db.scalars(stmt.order_by(Notification.created_at.desc()).limit(limit)).all())
     unread_count = (
         db.scalar(
@@ -70,6 +73,20 @@ def list_notifications(
         or 0
     )
     return NotificationFeedOut(unread_count=int(unread_count), items=items)
+
+
+@router.get("/unread-summary")
+def get_unread_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(Notification.category, func.count(Notification.id))
+        .where(Notification.user_id == current_user.id, Notification.is_read.is_(False))
+        .group_by(Notification.category)
+    ).all()
+    by_category = {cat.value: int(cnt) for cat, cnt in rows}
+    return {"total_unread": sum(by_category.values()), "by_category": by_category}
 
 
 @router.post("/{notification_id}/read", response_model=NotificationOut)
@@ -100,6 +117,38 @@ def mark_all_read(
     )
     db.commit()
     return {"status": "ok"}
+
+
+@router.post("/read-category/{category}")
+def mark_category_read(
+    category: NotificationCategory,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    res = db.execute(
+        update(Notification)
+        .where(
+            Notification.user_id == current_user.id,
+            Notification.category == category,
+            Notification.is_read.is_(False),
+        )
+        .values(is_read=True)
+    )
+    db.commit()
+    return {"status": "ok", "updated": int(res.rowcount or 0)}
+
+
+@router.delete("/{notification_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_notification(
+    notification_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    notif = db.get(Notification, notification_id)
+    if not notif or notif.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+    db.delete(notif)
+    db.commit()
 
 
 @router.get("/preferences", response_model=NotificationPrefOut)
