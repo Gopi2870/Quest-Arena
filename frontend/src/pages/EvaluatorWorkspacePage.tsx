@@ -42,14 +42,37 @@ export function EvaluatorWorkspacePage() {
   const [comments, setComments] = useState("");
   const [revisionReason, setRevisionReason] = useState("");
   const [notice, setNotice] = useState("");
+  const [rubrics, setRubrics] = useState<Array<{ id: number; name: string; criteria: Array<{ label: string }> }>>([]);
+  const [simSubId, setSimSubId] = useState("");
+  const [simResult, setSimResult] = useState<{
+    submission_id: number;
+    max_similarity: number;
+    flagged: boolean;
+    peers_checked: number;
+  } | null>(null);
 
   const load = async () => {
-    const [data, assigned] = await Promise.all([
+    const [data, assigned, rbs] = await Promise.all([
       apiRequest<PendingDesign[]>("/evaluator/pending-designs"),
       apiRequest<AssignmentItem[]>("/designs/assignments/my").catch(() => []),
+      apiRequest<Array<{ id: number; name: string; criteria: Array<{ label: string }> }>>("/assessments/v3/rubrics").catch(
+        () => []
+      ),
     ]);
     setItems(data);
     setAssignments(assigned);
+    setRubrics(rbs);
+  };
+
+  const handleCheckSimilarity = async () => {
+    if (!simSubId.trim()) return;
+    const res = await apiRequest<{
+      submission_id: number;
+      max_similarity: number;
+      flagged: boolean;
+      peers_checked: number;
+    }>(`/assessments/v2/submissions/${simSubId}/similarity`, { method: "POST" });
+    setSimResult(res);
   };
 
   useEffect(() => {
@@ -223,6 +246,46 @@ export function EvaluatorWorkspacePage() {
           </div>
         </Card>
       )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card title="Code Similarity & Plagiarism Check">
+          <div className="flex gap-2 mb-3">
+            <input
+              type="number"
+              placeholder="Submission ID..."
+              value={simSubId}
+              onChange={(e) => setSimSubId(e.target.value)}
+              className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs"
+            />
+            <Button size="sm" onClick={() => void handleCheckSimilarity()}>
+              Scan Similarity
+            </Button>
+          </div>
+          {simResult && (
+            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs flex items-center justify-between">
+              <span>
+                Sub #{simResult.submission_id} ({simResult.peers_checked} peers) · Max{" "}
+                <strong>{(simResult.max_similarity * 100).toFixed(1)}%</strong>
+              </span>
+              <Badge tone={simResult.flagged ? "rose" : "emerald"}>
+                {simResult.flagged ? "Flagged" : "Clear"}
+              </Badge>
+            </div>
+          )}
+        </Card>
+
+        <Card title={`Evaluation Rubric Templates (${rubrics.length})`}>
+          <div className="space-y-2 text-xs">
+            {rubrics.map((r) => (
+              <div key={r.id} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex justify-between">
+                <span className="font-semibold text-slate-200">{r.name}</span>
+                <span className="text-slate-400">{r.criteria.length} criteria</span>
+              </div>
+            ))}
+            {rubrics.length === 0 && <div className="text-slate-500">No custom rubric templates published yet.</div>}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }
