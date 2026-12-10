@@ -11,6 +11,7 @@ from app.api.v1 import (
     analytics_v12,
     aptitude,
     assessments,
+    assessments_v22,
     auth,
     auth_identity,
     billing,
@@ -76,6 +77,7 @@ api_router.include_router(design_engine.router)
 api_router.include_router(challenge_ext.router)
 api_router.include_router(evaluator.router)
 api_router.include_router(assessments.router)
+api_router.include_router(assessments_v22.router)
 api_router.include_router(gamification.router)
 api_router.include_router(gamification_v8.router)
 api_router.include_router(tournaments.router)
