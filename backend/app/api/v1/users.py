@@ -1,11 +1,11 @@
 import hashlib
 import secrets
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -94,6 +94,23 @@ def list_my_sessions(current_user: User = Depends(get_current_user), db: Session
         .limit(20)
     )
     return list(db.scalars(stmt).all())
+
+
+@router.post("/users/me/sessions/cleanup-expired")
+def cleanup_expired_sessions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Remove expired session records for the authenticated user."""
+    now = datetime.now(UTC)
+    res = db.execute(
+        delete(UserSession).where(
+            UserSession.user_id == current_user.id,
+            UserSession.expires_at < now,
+        )
+    )
+    db.commit()
+    return {"deleted": int(res.rowcount or 0)}
 
 
 @router.post("/users/me/sessions/{session_id}/revoke", response_model=SessionOut)
