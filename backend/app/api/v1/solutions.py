@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -53,6 +53,64 @@ def list_challenge_solutions(
         stmt = stmt.where(SharedSolution.language == language.strip().lower())
     stmt = stmt.order_by(SharedSolution.upvotes.desc(), SharedSolution.created_at.desc())
     return list(db.scalars(stmt).all())
+
+
+@router.get("/my", response_model=list[SolutionOut])
+def list_my_solutions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return list(
+        db.scalars(
+            select(SharedSolution)
+            .where(SharedSolution.author_id == current_user.id)
+            .order_by(SharedSolution.created_at.desc())
+        ).all()
+    )
+
+
+@router.get("/my/stats")
+def get_my_solution_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    total_published = int(
+        db.scalar(select(func.count(SharedSolution.id)).where(SharedSolution.author_id == current_user.id)) or 0
+    )
+    total_upvotes = int(
+        db.scalar(
+            select(func.coalesce(func.sum(SharedSolution.upvotes), 0)).where(
+                SharedSolution.author_id == current_user.id
+            )
+        )
+        or 0
+    )
+    langs = list(
+        db.scalars(
+            select(SharedSolution.language)
+            .where(SharedSolution.author_id == current_user.id)
+            .distinct()
+        ).all()
+    )
+    return {
+        "total_published": total_published,
+        "total_upvotes_received": total_upvotes,
+        "languages_used": sorted(langs),
+    }
+
+
+@router.get("/top", response_model=list[SolutionOut])
+def list_top_solutions(
+    language: str | None = Query(default=None),
+    limit: int = Query(default=10, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    stmt = select(SharedSolution)
+    if language:
+        stmt = stmt.where(SharedSolution.language == language.strip().lower())
+    return list(
+        db.scalars(stmt.order_by(SharedSolution.upvotes.desc(), SharedSolution.id.desc()).limit(limit)).all()
+    )
 
 
 @router.post("/challenge/{challenge_id}", response_model=SolutionOut, status_code=status.HTTP_201_CREATED)
