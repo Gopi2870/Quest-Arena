@@ -1,8 +1,8 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -180,4 +180,60 @@ def get_ai_usage_analytics(
         "by_action": {action: count for action, count in by_action_rows},
         "by_provider": {prov: count for prov, count in by_provider_rows},
         "average_feedback_rating": round(float(avg_rating), 2) if avg_rating is not None else None,
+    }
+
+
+@router.get("/code-review/history")
+def get_code_review_history(
+    limit: int = Query(default=20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = list(
+        db.scalars(
+            select(AIInteractionLog)
+            .where(
+                AIInteractionLog.user_id == current_user.id,
+                AIInteractionLog.action == "code_review",
+            )
+            .order_by(desc(AIInteractionLog.id))
+            .limit(limit)
+        ).all()
+    )
+    return [
+        {
+            "id": r.id,
+            "language": (r.response_payload or {}).get("language", "python"),
+            "quality_score": (r.response_payload or {}).get("quality_score", 0),
+            "metrics": (r.response_payload or {}).get("metrics", {}),
+            "suggestions": (r.response_payload or {}).get("suggestions", []),
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.get("/code-review/trend")
+def get_code_review_trend(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = list(
+        db.scalars(
+            select(AIInteractionLog)
+            .where(
+                AIInteractionLog.user_id == current_user.id,
+                AIInteractionLog.action == "code_review",
+            )
+            .order_by(AIInteractionLog.id.asc())
+        ).all()
+    )
+    scores = [float((r.response_payload or {}).get("quality_score", 0)) for r in rows]
+    if not scores:
+        return {"reviews_count": 0, "latest_score": 0.0, "average_score": 0.0, "score_delta": 0.0}
+    return {
+        "reviews_count": len(scores),
+        "latest_score": scores[-1],
+        "average_score": round(sum(scores) / len(scores), 2),
+        "score_delta": round(scores[-1] - scores[0], 2),
     }
