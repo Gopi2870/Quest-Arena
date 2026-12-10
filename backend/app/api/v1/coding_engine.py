@@ -197,3 +197,49 @@ def retry_execution_job(
         "score": sub.score,
         "passed": passed,
     }
+
+
+@router.get("/submissions/{submission_id}/diagnostics")
+def get_submission_diagnostics(
+    submission_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sub = db.get(Submission, submission_id)
+    if not sub:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
+    ch = db.get(Challenge, sub.challenge_id)
+    if (
+        sub.user_id != current_user.id
+        and (not ch or ch.creator_id != current_user.id)
+        and current_user.role != UserRole.ADMIN
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view diagnostics")
+    job = db.scalar(select(SubmissionExecutionJob).where(SubmissionExecutionJob.submission_id == sub.id))
+    raw_diag = dict(job.diagnostics or {}) if job else {}
+    safe_cases = []
+    for c in raw_diag.get("cases") or []:
+        if isinstance(c, dict) and c.get("is_hidden"):
+            safe_cases.append({"is_hidden": True, "passed": bool(c.get("passed"))})
+        elif isinstance(c, dict):
+            safe_cases.append(c)
+    return {
+        "submission_id": sub.id,
+        "challenge_id": sub.challenge_id,
+        "status": sub.status.value,
+        "score": sub.score,
+        "passed": sub.passed,
+        "job": {
+            "id": job.id,
+            "provider": job.provider,
+            "language": job.language,
+            "status": job.status.value,
+            "runtime_ms": job.runtime_ms,
+            "memory_kb": job.memory_kb,
+            "retry_count": job.retry_count,
+            "failure_type": classify_execution_failure(raw_diag),
+            "cases": safe_cases,
+        }
+        if job
+        else None,
+    }
