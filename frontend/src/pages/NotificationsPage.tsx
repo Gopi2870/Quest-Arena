@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Bell, CheckCheck, Mail, Send } from "lucide-react";
+import { Bell, CheckCheck, Mail, Send, Trash2 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
@@ -92,6 +92,12 @@ export function NotificationsPage() {
     await load();
   };
 
+  const clearRead = async () => {
+    const res = await apiRequest<{ deleted: number }>("/notifications/clear-read", { method: "DELETE" });
+    setNotice(`Cleared ${res.deleted} read notification(s).`);
+    await load();
+  };
+
   const togglePref = async (key: keyof NotificationPrefs) => {
     if (!prefs) return;
     const updated = await apiRequest<NotificationPrefs>("/notifications/preferences", {
@@ -112,11 +118,18 @@ export function NotificationsPage() {
           </h1>
           <p className="text-slate-400 text-sm">Real-time XP alerts, tournament brackets, and review updates.</p>
         </div>
-        {unreadCount > 0 && (
-          <Button variant="secondary" size="sm" onClick={() => void markAllRead()}>
-            <CheckCheck className="w-4 h-4" /> Mark All Read
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => void markAllRead()}>
+              <CheckCheck className="w-4 h-4" /> Mark All Read
+            </Button>
+          )}
+          {items.some((i) => i.is_read) && (
+            <Button variant="ghost" size="sm" onClick={() => void clearRead()}>
+              <Trash2 className="w-4 h-4" /> Clear Read
+            </Button>
+          )}
+        </div>
       </div>
 
       {notice && <Alert tone="success">{notice}</Alert>}
