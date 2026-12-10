@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.44.0] - 10-PR Batch #5 (PRs #41-#50)
+- **PR #41**: Added category filtering on `GET /challenges/bookmarks/my`, cross-challenge `parent_id` validation on comments, and author-guarded `PATCH`/`DELETE /challenges/comments/{id}`.
+- **PR #42**: Added `GET /evaluator/workload` and role-guarded `GET /evaluator/calibration` endpoints in `backend/app/api/v1/evaluator.py`.
+- **PR #43**: Added owner-guarded `POST /ai/learning-paths/{id}/complete-step` with progress recalculation, `DELETE /ai/learning-paths/{id}`, and `DELETE /ai/mentor/history`.
+- **PR #44**: Added `GET /jobs/stats`, admin `POST /jobs/admin/{job_id}/replay`, and `POST /jobs/admin/cleanup-idempotency`.
+- **PR #45**: Added `POST /security/v2/scan-text` for secret/XSS detection and admin `GET /security/v2/events/summary`.
+- **PR #46**: Added `GET /tournaments/v2/{tournament_id}/bracket-summary` with round-by-round completion metrics.
+- **PR #47**: Added `GET /rewards/checkins/history`, `GET /rewards/referrals/leaderboard`, and double-referral-redemption prevention (`409`).
+- **PR #48**: Added `db_latency_ms` to `GET /system/health/ready`, `GET /system/version`, and admin-guarded `GET /system/diagnostics`.
+- **PR #49**: Fixed `Layout.tsx` unread notification badge to support `NotificationFeedOut` (`{ unread_count, items }`) and added `frontend/src/components/ui/ErrorBoundary.test.tsx`.
+- **PR #50**: Added Batch #5 cross-subsystem regression (`test_batch5_regression_pr50.py`), updated `CHANGELOG.md`, and ran full-stack verification.
+
 ## [v2.43.0] - 10-PR Batch #4 (PRs #31-#40)
 - **PR #31**: Added `GET /seasons/{id}/standings/my`, admin-only `POST /seasons/{id}/close`, idempotent `POST /seasons/{id}/claim-reward`, and `SeasonsPage.tsx` Claim Season Reward UI.
 - **PR #32**: Added `SolutionVote` model + migration `0043_solution_votes_pr32`, per-user upvote deduplication, `DELETE /solutions/{id}/upvote`, language filtering, and author-guarded `PATCH`/`DELETE /solutions/{id}`.
