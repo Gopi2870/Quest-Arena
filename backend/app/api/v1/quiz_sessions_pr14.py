@@ -174,3 +174,75 @@ def submit_quiz_session(
     now = datetime.now(UTC)
     expires = session.expires_at if session.expires_at.tzinfo else session.expires_at.replace(tzinfo=UTC)
     return _finalize_session(db, session, challenge, auto=(now > expires))
+
+
+@router.get("/my")
+def list_my_quiz_sessions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = list(
+        db.scalars(
+            select(QuizSession)
+            .where(QuizSession.user_id == current_user.id)
+            .order_by(QuizSession.id.desc())
+            .limit(30)
+        ).all()
+    )
+    return [
+        {
+            "session_id": s.id,
+            "challenge_id": s.challenge_id,
+            "status": s.status,
+            "score": s.score,
+            "passed": s.passed,
+            "started_at": s.started_at.isoformat(),
+            "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
+        }
+        for s in rows
+    ]
+
+
+@router.get("/{session_id}/review")
+def review_quiz_session(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    session = db.get(QuizSession, session_id)
+    if not session or session.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz session not found")
+    if session.status == "in_progress":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Complete the quiz before viewing answer review",
+        )
+    challenge = db.get(Challenge, session.challenge_id)
+    questions = list((challenge.config or {}).get("questions") or []) if challenge else []
+    by_id = {str(q.get("id", idx)): q for idx, q in enumerate(questions)}
+    saved = dict(session.saved_answers or {})
+    items = []
+    for qid in session.question_order or list(by_id.keys()):
+        q = by_id.get(str(qid))
+        if not q:
+            continue
+        selected = saved.get(str(qid))
+        correct = q.get("correct_answer")
+        items.append(
+            {
+                "id": str(qid),
+                "prompt": q.get("prompt", ""),
+                "selected_answer": selected,
+                "correct_answer": correct,
+                "is_correct": selected == correct,
+                "explanation": q.get("explanation", ""),
+            }
+        )
+    return {
+        "session_id": session.id,
+        "challenge_id": session.challenge_id,
+        "status": session.status,
+        "score": session.score,
+        "passed": session.passed,
+        "items": items,
+    }
