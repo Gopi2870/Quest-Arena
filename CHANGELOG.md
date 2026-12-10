@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.43.0] - 10-PR Batch #4 (PRs #31-#40)
+- **PR #31**: Added `GET /seasons/{id}/standings/my`, admin-only `POST /seasons/{id}/close`, idempotent `POST /seasons/{id}/claim-reward`, and `SeasonsPage.tsx` Claim Season Reward UI.
+- **PR #32**: Added `SolutionVote` model + migration `0043_solution_votes_pr32`, per-user upvote deduplication, `DELETE /solutions/{id}/upvote`, language filtering, and author-guarded `PATCH`/`DELETE /solutions/{id}`.
+- **PR #33**: Added `GET /notifications/unread-summary`, category filtering on `GET /notifications`, `POST /notifications/read-category/{category}`, and owner-guarded `DELETE /notifications/{id}`.
+- **PR #34**: Added `GET /communications/messages/sent`, `GET /communications/conversations` with unread counts, `GET /communications/conversations/{peer_username}`, and owner-guarded `DELETE /communications/reminders/{id}`.
+- **PR #35**: Added captain-guarded `POST /teams/{id}/regenerate-invite`, `POST /teams/{id}/transfer-captain`, and `DELETE /teams/{id}/members/{user_id}`.
+- **PR #36**: Added `POST /billing/promo-codes/validate`, admin `GET /billing/promo-codes` & `POST /billing/promo-codes/{id}/deactivate`, and `GET /billing/invoices/export` CSV endpoint.
+- **PR #37**: Added `GET /admin/feature-flags/{key}/check`, `DELETE /admin/feature-flags/{key}` with audit log, `POST /admin/users/{id}/role` with self-demotion guard, and `GET /admin/audit-logs/export` CSV endpoint.
+- **PR #38**: Added prompt injection safety guard on `POST /ai/v3/prompts`, `GET /ai/v3/prompts/active`, admin rollback `POST /ai/v3/prompts/{id}/activate`, and `GET /ai/v3/prompts/metrics`.
+- **PR #39**: Enforced same-password rejection and active-session revocation on password change, API key scope validation & 10-key cap, and `GET /users/me/security-activity`.
+- **PR #40**: Added Batch #4 Vitest tests (`pages_batch4.test.tsx`), backend cross-subsystem regression (`test_batch4_regression_pr40.py`), and full-stack verification.
+
 ## [v2.42.0] - 10-PR Batch #3 (PRs #21-#30)
 - **PR #21**: Added `ArenaMatchEvent` model, migration `0040_arena_telemetry_pr21`, `GET /arena/rooms/{code}/events`, authenticated `rematch`/`forfeit` endpoints, `GET /matchmaking/history/my`, and `LiveArenaPage.tsx` integration.
 - **PR #22**: Added `GET /snippets/templates` multi-language starters, `GET /snippets/my`, owner-guarded `PATCH /snippets/{id}`, language/search filtering, and `PlaygroundPage.tsx` template selector.
