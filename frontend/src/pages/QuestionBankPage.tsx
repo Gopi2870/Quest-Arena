@@ -40,6 +40,8 @@ interface PracticeResult {
 export function QuestionBankPage() {
   const { user, refreshUser } = useAuth();
   const [items, setItems] = useState<QBItem[]>([]);
+  const [qbStats, setQbStats] = useState<{ total: number; by_difficulty: Record<string, number> } | null>(null);
+  const [difficultyFilter, setDifficultyFilter] = useState("");
   const [domains, setDomains] = useState<AptitudeDomain[]>([]);
   const [selectedDomain, setSelectedDomain] = useState("numerical");
   const [sessionId, setSessionId] = useState<number | null>(null);
@@ -52,13 +54,16 @@ export function QuestionBankPage() {
   const [correct, setCorrect] = useState("Option A");
   const [notice, setNotice] = useState("");
 
-  const load = async () => {
-    const [data, doms] = await Promise.all([
-      apiRequest<QBItem[]>("/question-bank"),
+  const load = async (diff = difficultyFilter) => {
+    const qs = diff ? `?difficulty=${encodeURIComponent(diff)}` : "";
+    const [data, doms, stats] = await Promise.all([
+      apiRequest<QBItem[]>(`/question-bank${qs}`),
       apiRequest<AptitudeDomain[]>("/aptitude/domains"),
+      apiRequest<{ total: number; by_difficulty: Record<string, number> }>("/question-bank/stats").catch(() => null),
     ]);
     setItems(data);
     setDomains(doms);
+    if (stats) setQbStats(stats);
   };
 
   useEffect(() => {
@@ -111,11 +116,29 @@ export function QuestionBankPage() {
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <BookOpen className="w-6 h-6 text-indigo-400" /> Question Bank
-        </h1>
-        <p className="text-slate-400 text-sm">Reusable quiz and aptitude problems for organizers and tournaments.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <BookOpen className="w-6 h-6 text-indigo-400" /> Question Bank
+          </h1>
+          <p className="text-slate-400 text-sm">Reusable quiz and aptitude problems for organizers and tournaments.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {qbStats && <Badge tone="indigo">{qbStats.total} total</Badge>}
+          <select
+            value={difficultyFilter}
+            onChange={(e) => {
+              setDifficultyFilter(e.target.value);
+              void load(e.target.value);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs"
+          >
+            <option value="">All Difficulties</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
       </div>
 
       {notice && <Alert tone="success">{notice}</Alert>}
