@@ -41,6 +41,36 @@ def list_seasons(db: Session = Depends(get_db)):
     return list(db.scalars(select(Season).order_by(Season.starts_at.desc())).all())
 
 
+@router.get("/active", response_model=list[SeasonOut])
+def list_active_seasons(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Season).where(Season.is_active.is_(True)).order_by(Season.starts_at.desc())).all())
+
+
+@router.get("/my-history")
+def get_my_season_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(SeasonStanding, Season)
+        .join(Season, Season.id == SeasonStanding.season_id)
+        .where(SeasonStanding.user_id == current_user.id)
+        .order_by(Season.starts_at.desc())
+    ).all()
+    return [
+        {
+            "season_id": season.id,
+            "season_name": season.name,
+            "is_active": season.is_active,
+            "season_xp": st.season_xp,
+            "wins": st.wins,
+            "rank_tier": st.rank_tier,
+            "starts_at": season.starts_at.isoformat(),
+        }
+        for st, season in rows
+    ]
+
+
 @router.post("", response_model=SeasonOut, status_code=status.HTTP_201_CREATED)
 def create_season(
     payload: SeasonCreate,
