@@ -2,6 +2,11 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.32.0] - Phase 32 Deep Frontend Engineering
+- Connected Platform Challenge Conversion Funnel (`/analytics/v2/conversion-funnel`) and Platform Category Accuracy (`/analytics/v2/category-accuracy`) into `frontend/src/pages/AnalyticsPage.tsx`.
+- Connected Security Posture (`/security/v2/posture`), Runtime Telemetry (`/system/metrics`), and Dead-Letter Queue status (`/jobs/admin/dead-letter`) into `frontend/src/pages/AdminDashboardPage.tsx`.
+- Connected Recent Completed Match History (`/tournaments/v2/matches/history`) into `frontend/src/pages/TournamentsPage.tsx`.
+
 ## [v2.31.0] - Phase 31 Deep Backend Engineering
 - Added `IdempotencyRecord`, `BackgroundJob`, and `RevokedToken` models in `backend/app/models/idempotency.py` and migration `0036_deep_backend_v31`.
 - Added atomic request idempotency helper (`check_or_store_idempotency`) in `backend/app/core/idempotency.py` with payload-mismatch conflict detection.
