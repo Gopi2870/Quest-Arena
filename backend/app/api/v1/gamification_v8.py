@@ -108,7 +108,12 @@ def redeem_catalog_reward(
     _ensure_defaults(db)
     idem_key = (payload.idempotency_key if payload and payload.idempotency_key else f"redeem:{current_user.id}:{item_id}:{uuid.uuid4().hex[:10]}")
 
-    existing = db.scalar(select(RewardRedemption).where(RewardRedemption.idempotency_key == idem_key))
+    existing = db.scalar(
+        select(RewardRedemption).where(
+            RewardRedemption.idempotency_key == idem_key,
+            RewardRedemption.user_id == current_user.id,
+        )
+    )
     if existing:
         return {
             "id": existing.id,
@@ -165,6 +170,67 @@ def redeem_catalog_reward(
         "status": redemption.status,
         "idempotent_replay": False,
         "remaining_xp": current_user.xp,
+    }
+
+
+@router.get("/rewards/eligibility")
+def reward_eligibility_for_user(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Server-authoritative reward eligibility and XP shortfall breakdown."""
+    _ensure_defaults(db)
+    items = db.scalars(
+        select(RewardCatalogItem).where(RewardCatalogItem.is_active.is_(True)).order_by(RewardCatalogItem.xp_cost.asc())
+    ).all()
+    redeemed = db.scalars(
+        select(RewardRedemption).where(RewardRedemption.user_id == current_user.id)
+    ).all()
+    counts: dict[int, int] = {}
+    for r in redeemed:
+        counts[r.reward_item_id] = counts.get(r.reward_item_id, 0) + 1
+
+    return {
+        "current_xp": current_user.xp,
+        "items": [
+            {
+                "id": item.id,
+                "code": item.code,
+                "title": item.title,
+                "xp_cost": item.xp_cost,
+                "in_stock": item.stock_remaining is None or item.stock_remaining > 0,
+                "xp_shortfall": max(0, item.xp_cost - current_user.xp),
+                "eligible": (
+                    current_user.xp >= item.xp_cost
+                    and (item.stock_remaining is None or item.stock_remaining > 0)
+                ),
+                "redeemed_count": counts.get(item.id, 0),
+            }
+            for item in items
+        ],
+    }
+
+
+@router.get("/ledger/verify")
+def verify_my_xp_ledger(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Verify user's XP balance against immutable XPTransaction ledger entries."""
+    txs = db.scalars(
+        select(XPTransaction).where(XPTransaction.user_id == current_user.id)
+    ).all()
+    minted = sum(t.amount for t in txs if t.amount > 0)
+    spent = abs(sum(t.amount for t in txs if t.amount < 0))
+    net_ledger = minted - spent
+    return {
+        "user_id": current_user.id,
+        "profile_xp": current_user.xp,
+        "ledger_net_xp": net_ledger,
+        "total_minted": minted,
+        "total_spent": spent,
+        "transaction_count": len(txs),
+        "balanced": current_user.xp == net_ledger,
     }
 
 
