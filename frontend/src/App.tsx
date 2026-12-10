@@ -31,6 +31,9 @@ const PortfolioPage = lazy(() => import("./pages/PortfolioPage").then((m) => ({ 
 const AdminDashboardPage = lazy(() =>
   import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage }))
 );
+const AptitudeWorkspacePage = lazy(() =>
+  import("./pages/AptitudeWorkspacePage").then((m) => ({ default: m.AptitudeWorkspacePage }))
+);
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
 const DeveloperPortalPage = lazy(() =>
   import("./pages/DeveloperPortalPage").then((m) => ({ default: m.DeveloperPortalPage }))
@@ -60,6 +63,7 @@ export function App() {
             <Route path="/study-rooms" element={<StudyRoomsPage />} />
             <Route path="/mentorship" element={<MentorshipPage />} />
             <Route path="/playground" element={<PlaygroundPage />} />
+            <Route path="/aptitude" element={<AptitudeWorkspacePage />} />
             <Route path="/arena" element={<LiveArenaPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
