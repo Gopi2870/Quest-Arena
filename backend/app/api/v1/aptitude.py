@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -224,3 +224,56 @@ def get_my_aptitude_recommendations(
         "weakest_domain": analytics["weakest_domain"],
         "recommendations": recs,
     }
+
+
+@router.get("/history/my")
+def get_my_aptitude_history(
+    domain: str | None = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(AptitudePracticeSession).where(AptitudePracticeSession.user_id == current_user.id)
+    if domain:
+        stmt = stmt.where(AptitudePracticeSession.domain == domain.strip().lower())
+    rows = list(db.scalars(stmt.order_by(desc(AptitudePracticeSession.id)).limit(limit)).all())
+    return [
+        {
+            "session_id": s.id,
+            "domain": s.domain,
+            "difficulty": s.difficulty,
+            "status": s.status,
+            "accuracy_percent": s.accuracy_percent,
+            "duration_seconds": s.duration_seconds,
+            "completed_at": s.completed_at.isoformat() if s.completed_at else None,
+        }
+        for s in rows
+    ]
+
+
+@router.get("/leaderboard")
+def get_aptitude_leaderboard(
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(
+            User.username,
+            func.count(AptitudePracticeSession.id).label("drills_completed"),
+            func.avg(AptitudePracticeSession.accuracy_percent).label("avg_accuracy"),
+        )
+        .join(User, User.id == AptitudePracticeSession.user_id)
+        .where(AptitudePracticeSession.status == "completed")
+        .group_by(User.id, User.username)
+        .order_by(desc("avg_accuracy"), desc("drills_completed"))
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "rank": idx,
+            "username": r.username,
+            "drills_completed": int(r.drills_completed),
+            "average_accuracy_percent": round(float(r.avg_accuracy), 2) if r.avg_accuracy is not None else 0.0,
+        }
+        for idx, r in enumerate(rows, start=1)
+    ]
