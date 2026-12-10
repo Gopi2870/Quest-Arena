@@ -1,9 +1,16 @@
+import re
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.core.security_audit import validate_safe_external_url, validate_upload_metadata
+from app.models.audit import AuditLog
 from app.models.user import User, UserRole
 
 router = APIRouter(prefix="/security/v2", tags=["Security & Abuse Prevention"])
@@ -17,6 +24,18 @@ class UploadValidateRequest(BaseModel):
 
 class UrlValidateRequest(BaseModel):
     url: str = Field(min_length=4, max_length=1000)
+
+
+class TextScanRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=20000)
+
+
+_SECRET_PATTERNS = [
+    ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("github_pat", re.compile(r"ghp_[A-Za-z0-9]{20,}")),
+    ("private_key_block", re.compile(r"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----")),
+    ("xss_script_tag", re.compile(r"<\s*script\b", re.IGNORECASE)),
+]
 
 
 @router.post("/validate-upload")
@@ -55,3 +74,27 @@ def get_security_posture(
         "ssrf_guard_enabled": True,
         "upload_allowlist_enabled": True,
     }
+
+
+@router.post("/scan-text")
+def scan_text_for_risks(
+    payload: TextScanRequest,
+    _user: User = Depends(get_current_user),
+):
+    findings = [label for label, pat in _SECRET_PATTERNS if pat.search(payload.content)]
+    return {"safe": len(findings) == 0, "findings": findings}
+
+
+@router.get("/events/summary")
+def get_security_events_summary(
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    since = datetime.now(UTC) - timedelta(hours=24)
+    rows = db.execute(
+        select(AuditLog.action, func.count(AuditLog.id))
+        .where(AuditLog.created_at >= since)
+        .group_by(AuditLog.action)
+    ).all()
+    by_action = {act: int(cnt) for act, cnt in rows}
+    return {"window_hours": 24, "total_events": sum(by_action.values()), "by_action": by_action}
