@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -158,4 +158,52 @@ def get_my_matchmaking_history(
             }
             for t in tickets
         ],
+    }
+
+
+@router.get("/stats")
+def get_matchmaking_stats(db: Session = Depends(get_db)):
+    queued_players = int(
+        db.scalar(select(func.count(MatchmakingTicket.id)).where(MatchmakingTicket.status == MatchmakingStatus.QUEUED))
+        or 0
+    )
+    matched_tickets = int(
+        db.scalar(select(func.count(MatchmakingTicket.id)).where(MatchmakingTicket.status == MatchmakingStatus.MATCHED))
+        or 0
+    )
+    cat_rows = db.execute(
+        select(MatchmakingTicket.category, func.count(MatchmakingTicket.id))
+        .where(MatchmakingTicket.status == MatchmakingStatus.QUEUED)
+        .group_by(MatchmakingTicket.category)
+    ).all()
+    total_rated = int(db.scalar(select(func.count(PlayerRating.id))) or 0)
+    avg_elo = db.scalar(select(func.avg(PlayerRating.elo)))
+    return {
+        "queued_players": queued_players,
+        "matched_tickets": matched_tickets,
+        "by_category_queued": {cat: int(cnt) for cat, cnt in cat_rows},
+        "total_rated_players": total_rated,
+        "average_elo": round(float(avg_elo), 2) if avg_elo is not None else 1200.0,
+    }
+
+
+@router.get("/rating/me")
+def get_my_elo_rating(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rating = get_or_create_rating(db, current_user.id)
+    db.commit()
+    higher_count = int(
+        db.scalar(select(func.count(PlayerRating.id)).where(PlayerRating.elo > rating.elo)) or 0
+    )
+    total_games = rating.wins + rating.losses
+    win_rate = round((rating.wins / total_games) * 100.0, 2) if total_games > 0 else 0.0
+    return {
+        "user_id": current_user.id,
+        "elo": rating.elo,
+        "wins": rating.wins,
+        "losses": rating.losses,
+        "win_rate": win_rate,
+        "rank": higher_count + 1,
     }
