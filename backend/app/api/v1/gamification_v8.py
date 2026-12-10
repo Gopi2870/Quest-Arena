@@ -1,9 +1,9 @@
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -298,3 +298,63 @@ def update_reward_rule(
         "max_per_day": rule.max_per_day,
         "is_active": rule.is_active,
     }
+
+
+@router.get("/ledger/history")
+def get_xp_ledger_history(
+    direction: str | None = Query(default=None, pattern="^(credit|debit)$"),
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(XPTransaction).where(XPTransaction.user_id == current_user.id)
+    count_stmt = select(func.count(XPTransaction.id)).where(XPTransaction.user_id == current_user.id)
+    if direction == "credit":
+        stmt = stmt.where(XPTransaction.amount > 0)
+        count_stmt = count_stmt.where(XPTransaction.amount > 0)
+    elif direction == "debit":
+        stmt = stmt.where(XPTransaction.amount < 0)
+        count_stmt = count_stmt.where(XPTransaction.amount < 0)
+
+    total = int(db.scalar(count_stmt) or 0)
+    rows = list(db.scalars(stmt.order_by(desc(XPTransaction.created_at), desc(XPTransaction.id)).offset(offset).limit(limit)).all())
+    return {
+        "total": total,
+        "items": [
+            {
+                "id": t.id,
+                "amount": t.amount,
+                "reason": t.reason,
+                "reference_key": t.reference_key,
+                "created_at": t.created_at.isoformat(),
+            }
+            for t in rows
+        ],
+    }
+
+
+@router.get("/rewards/popular")
+def list_popular_rewards(db: Session = Depends(get_db)):
+    _ensure_defaults(db)
+    rows = db.execute(
+        select(
+            RewardCatalogItem,
+            func.count(RewardRedemption.id).label("redeemed_count"),
+        )
+        .outerjoin(RewardRedemption, RewardRedemption.reward_item_id == RewardCatalogItem.id)
+        .where(RewardCatalogItem.is_active.is_(True))
+        .group_by(RewardCatalogItem.id)
+        .order_by(desc("redeemed_count"), RewardCatalogItem.xp_cost.asc())
+    ).all()
+    return [
+        {
+            "id": item.id,
+            "code": item.code,
+            "title": item.title,
+            "category": item.category,
+            "xp_cost": item.xp_cost,
+            "redeemed_count": int(cnt),
+        }
+        for item, cnt in rows
+    ]
