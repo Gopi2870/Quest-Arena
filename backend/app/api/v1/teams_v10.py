@@ -1,3 +1,4 @@
+import secrets
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -202,3 +203,80 @@ def get_team_performance(team_id: int, db: Session = Depends(get_db)):
         "tournaments_won": tournaments_won,
         "members": [{"user_id": m.id, "username": m.username, "xp": m.xp, "level": m.level} for m in members],
     }
+
+
+class TransferCaptainRequest(BaseModel):
+    new_captain_user_id: int
+
+
+def _require_team_captain(db: Session, team_id: int, user: User) -> Team:
+    team = db.get(Team, team_id)
+    if not team:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team not found")
+    if team.captain_id != user.id and user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only team captain can perform this action")
+    return team
+
+
+@router.post("/{team_id}/regenerate-invite")
+def regenerate_team_invite(
+    team_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    team = _require_team_captain(db, team_id, current_user)
+    team.invite_code = f"TEAM-{secrets.token_hex(4).upper()}"
+    db.add(team)
+    db.commit()
+    db.refresh(team)
+    return {"team_id": team.id, "invite_code": team.invite_code}
+
+
+@router.post("/{team_id}/transfer-captain")
+def transfer_team_captain(
+    team_id: int,
+    payload: TransferCaptainRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    team = _require_team_captain(db, team_id, current_user)
+    member = db.scalar(
+        select(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == payload.new_captain_user_id)
+    )
+    if not member:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New captain must be a team member")
+    team.captain_id = payload.new_captain_user_id
+    db.add(team)
+    db.commit()
+    return {"team_id": team.id, "captain_id": team.captain_id}
+
+
+@router.delete("/{team_id}/members/{member_user_id}")
+def remove_or_leave_team_member(
+    team_id: int,
+    member_user_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    team = db.get(Team, team_id)
+    if not team:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team not found")
+    if (
+        current_user.id != member_user_id
+        and team.captain_id != current_user.id
+        and current_user.role != UserRole.ADMIN
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to remove this member")
+    if member_user_id == team.captain_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Transfer captaincy before leaving or removing the captain",
+        )
+    membership = db.scalar(
+        select(TeamMember).where(TeamMember.team_id == team_id, TeamMember.user_id == member_user_id)
+    )
+    if not membership:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team membership not found")
+    db.delete(membership)
+    db.commit()
+    return {"status": "removed", "team_id": team_id, "user_id": member_user_id}
