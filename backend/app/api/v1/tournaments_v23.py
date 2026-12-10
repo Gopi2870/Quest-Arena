@@ -235,3 +235,38 @@ def recent_match_history(db: Session = Depends(get_db)):
         }
         for m in matches
     ]
+
+
+@router.get("/{tournament_id}/bracket-summary")
+def get_bracket_summary(tournament_id: int, db: Session = Depends(get_db)):
+    tournament = db.get(Tournament, tournament_id)
+    if not tournament:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found")
+    matches = list(
+        db.scalars(
+            select(TournamentMatch)
+            .where(TournamentMatch.tournament_id == tournament_id)
+            .order_by(TournamentMatch.round_number.asc(), TournamentMatch.id.asc())
+        ).all()
+    )
+    rounds: dict[int, dict] = {}
+    completed_total = 0
+    for m in matches:
+        r = rounds.setdefault(m.round_number, {"round_number": m.round_number, "total": 0, "completed": 0, "pending": 0})
+        r["total"] += 1
+        if m.status == MatchStatus.COMPLETED:
+            r["completed"] += 1
+            completed_total += 1
+        else:
+            r["pending"] += 1
+    total_matches = len(matches)
+    pct = round((completed_total / total_matches) * 100.0, 2) if total_matches > 0 else 0.0
+    return {
+        "tournament_id": tournament.id,
+        "title": tournament.title,
+        "status": tournament.status.value,
+        "total_matches": total_matches,
+        "completed_matches": completed_total,
+        "completion_percent": pct,
+        "rounds": list(rounds.values()),
+    }
