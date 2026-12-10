@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.45.0] - 10-PR Batch #6 (PRs #51-#60)
+- **PR #51**: Added `GET /gamification/leaderboard/me` and `/summary` in `backend/app/api/v1/gamification.py`, plus the My Global Rank banner in `frontend/src/pages/LeaderboardPage.tsx`.
+- **PR #52**: Added `GET /coding/submissions/{submission_id}/diagnostics` with hidden-test redaction in `backend/app/api/v1/coding_engine.py`.
+- **PR #53**: Added `GET /quiz/sessions/my` and `/sessions/{session_id}/review` (blocked while `in_progress`) in `backend/app/api/v1/quiz_sessions_pr14.py`.
+- **PR #54**: Added `GET /aptitude/history/my` and `/aptitude/leaderboard` in `backend/app/api/v1/aptitude.py`.
+- **PR #55**: Added `GET /ai/code-review/history` and `/trend` in `backend/app/api/v1/ai_v7.py`.
+- **PR #56**: Added `GET`/`DELETE /organizations/{org_id}/cohorts/{cohort_id}/members` and `DELETE /organizations/{org_id}/announcements/{announcement_id}` in `backend/app/api/v1/org_ext.py`.
+- **PR #57**: Added `GET /billing/paid-events/my-tickets`, host/admin ticket roster `GET /billing/paid-events/{event_id}/tickets`, and idempotent `POST /billing/paid-events/{event_id}/tickets/{ticket_id}/check-in` in `backend/app/api/v1/billing_v14.py`.
+- **PR #58**: Added `success_only` & `limit` query filters to `GET /auth/login-history` and `GET /auth/security-overview` in `backend/app/api/v1/auth_identity.py`.
+- **PR #59**: Added Batch #6 frontend integration tests (`frontend/src/pages/pages_batch6.test.tsx`) for `LeaderboardPage` and `SettingsPage`.
+- **PR #60**: Added Batch #6 cross-subsystem regression (`test_batch6_regression_pr60.py`), updated `CHANGELOG.md`, and ran full-stack verification.
+
 ## [v2.44.0] - 10-PR Batch #5 (PRs #41-#50)
 - **PR #41**: Added category filtering on `GET /challenges/bookmarks/my`, cross-challenge `parent_id` validation on comments, and author-guarded `PATCH`/`DELETE /challenges/comments/{id}`.
 - **PR #42**: Added `GET /evaluator/workload` and role-guarded `GET /evaluator/calibration` endpoints in `backend/app/api/v1/evaluator.py`.
