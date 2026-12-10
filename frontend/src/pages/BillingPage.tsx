@@ -38,6 +38,7 @@ export function BillingPage() {
   const { user } = useAuth();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sub, setSub] = useState<Subscription | null>(null);
+  const [summary, setSummary] = useState<{ total_invoices: number; total_spent_cents: number } | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [paidEvents, setPaidEvents] = useState<PaidEventItem[]>([]);
   const [eventTitle, setEventTitle] = useState("");
@@ -52,12 +53,14 @@ export function BillingPage() {
     setPlans(p);
     setPaidEvents(evs);
     if (user) {
-      const [s, inv] = await Promise.all([
+      const [s, inv, sum] = await Promise.all([
         apiRequest<Subscription>("/billing/subscription"),
         apiRequest<Invoice[]>("/billing/invoices"),
+        apiRequest<{ total_invoices: number; total_spent_cents: number }>("/billing/summary").catch(() => null),
       ]);
       setSub(s);
       setInvoices(inv);
+      setSummary(sum);
     }
   };
 
@@ -117,6 +120,11 @@ export function BillingPage() {
         {sub && (
           <div className="px-4 py-2 rounded-xl bg-indigo-950/50 border border-indigo-500/40 text-sm">
             Active Plan: <span className="font-bold uppercase text-indigo-300">{sub.tier}</span> ({sub.monthly_ai_quota} AI/mo)
+            {summary && (
+              <span className="ml-3 text-xs text-slate-300">
+                Invoices: {summary.total_invoices} · Total Spent: ${(summary.total_spent_cents / 100).toFixed(2)}
+              </span>
+            )}
           </div>
         )}
       </div>

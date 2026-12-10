@@ -2,7 +2,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -79,6 +79,41 @@ def list_starter_templates(language: str | None = Query(default=None)):
     if language:
         return [t for t in STARTER_TEMPLATES if t["language"].lower() == language.strip().lower()]
     return STARTER_TEMPLATES
+
+
+@router.get("/popular", response_model=list[SnippetOut])
+def list_popular_snippets(
+    language: str | None = Query(default=None),
+    limit: int = Query(default=10, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    stmt = select(CodeSnippet).where(CodeSnippet.is_public.is_(True))
+    if language:
+        stmt = stmt.where(CodeSnippet.language == language.strip().lower())
+    return list(
+        db.scalars(stmt.order_by(CodeSnippet.forks_count.desc(), CodeSnippet.id.desc()).limit(limit)).all()
+    )
+
+
+@router.get("/stats")
+def get_snippet_stats(db: Session = Depends(get_db)):
+    total_public = int(
+        db.scalar(select(func.count(CodeSnippet.id)).where(CodeSnippet.is_public.is_(True))) or 0
+    )
+    total_forks = int(
+        db.scalar(select(func.coalesce(func.sum(CodeSnippet.forks_count), 0)).where(CodeSnippet.is_public.is_(True)))
+        or 0
+    )
+    lang_rows = db.execute(
+        select(CodeSnippet.language, func.count(CodeSnippet.id))
+        .where(CodeSnippet.is_public.is_(True))
+        .group_by(CodeSnippet.language)
+    ).all()
+    return {
+        "total_public_snippets": total_public,
+        "total_forks": total_forks,
+        "by_language": {lang: int(cnt) for lang, cnt in lang_rows},
+    }
 
 
 @router.get("/my", response_model=list[SnippetOut])

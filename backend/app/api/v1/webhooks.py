@@ -3,7 +3,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -52,6 +52,47 @@ def list_webhooks(current_user: User = Depends(get_current_user), db: Session = 
         .order_by(WebhookEndpoint.created_at.desc())
     )
     return list(db.scalars(stmt).all())
+
+
+@router.get("/summary")
+def get_webhooks_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    endpoints = list(db.scalars(select(WebhookEndpoint).where(WebhookEndpoint.user_id == current_user.id)).all())
+    ep_ids = [ep.id for ep in endpoints]
+    if not ep_ids:
+        return {
+            "total_endpoints": 0,
+            "active_endpoints": 0,
+            "total_deliveries": 0,
+            "successful_deliveries": 0,
+            "failed_deliveries": 0,
+            "success_rate": 0.0,
+        }
+    total_deliveries = int(
+        db.scalar(select(func.count(WebhookDelivery.id)).where(WebhookDelivery.webhook_id.in_(ep_ids))) or 0
+    )
+    successful = int(
+        db.scalar(
+            select(func.count(WebhookDelivery.id)).where(
+                WebhookDelivery.webhook_id.in_(ep_ids),
+                WebhookDelivery.status_code >= 200,
+                WebhookDelivery.status_code < 300,
+            )
+        )
+        or 0
+    )
+    failed = total_deliveries - successful
+    success_rate = round((successful / total_deliveries) * 100.0, 2) if total_deliveries > 0 else 0.0
+    return {
+        "total_endpoints": len(endpoints),
+        "active_endpoints": sum(1 for ep in endpoints if ep.is_active),
+        "total_deliveries": total_deliveries,
+        "successful_deliveries": successful,
+        "failed_deliveries": failed,
+        "success_rate": success_rate,
+    }
 
 
 @router.post("", response_model=WebhookCreatedOut, status_code=status.HTTP_201_CREATED)
@@ -185,3 +226,30 @@ def delete_webhook(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found")
     db.delete(ep)
     db.commit()
+
+
+@router.get("/{webhook_id}/health")
+def get_webhook_health(
+    webhook_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ep = db.get(WebhookEndpoint, webhook_id)
+    if not ep or ep.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found")
+    deliveries = list(
+        db.scalars(
+            select(WebhookDelivery)
+            .where(WebhookDelivery.webhook_id == webhook_id)
+            .order_by(WebhookDelivery.delivered_at.desc())
+        ).all()
+    )
+    successful = sum(1 for d in deliveries if 200 <= d.status_code < 300)
+    return {
+        "webhook_id": ep.id,
+        "is_active": ep.is_active,
+        "total_deliveries": len(deliveries),
+        "successful_deliveries": successful,
+        "failed_deliveries": len(deliveries) - successful,
+        "last_delivered_at": deliveries[0].delivered_at.isoformat() if deliveries else None,
+    }

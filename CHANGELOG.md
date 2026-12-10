@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.47.0] - 10-PR Batch #8 (PRs #71-#80)
+- **PR #71**: Added `q` & `status_filter` query filters to `GET /arena/rooms`, plus `GET /arena/stats` and `GET /arena/rooms/{room_code}/summary` in `backend/app/api/v1/realtime.py`.
+- **PR #72**: Added `GET /snippets/popular` (with optional `language` filter) and `GET /snippets/stats` in `backend/app/api/v1/snippets.py`.
+- **PR #73**: Added `topic` & `q` filters to `GET /study-rooms`, `GET /study-rooms/my`, and member-guarded `GET /study-rooms/{room_id}/summary` in `backend/app/api/v1/study_rooms.py`.
+- **PR #74**: Added `GET /mentorship/stats` and `GET /mentorship/my-summary` in `backend/app/api/v1/mentorship.py`.
+- **PR #75**: Added `GET /solutions/my`, `GET /solutions/my/stats`, and `GET /solutions/top` in `backend/app/api/v1/solutions.py`.
+- **PR #76**: Added `GET /webhooks/summary` and owner-guarded `GET /webhooks/{webhook_id}/health` in `backend/app/api/v1/webhooks.py`.
+- **PR #77**: Added `GET /billing/summary` and `tier`/`limit` filtering on `GET /billing/invoices` in `backend/app/api/v1/billing.py`.
+- **PR #78**: Connected `frontend/src/pages/BillingPage.tsx` to `GET /billing/summary` and added Batch #8 integration tests in `frontend/src/pages/pages_batch8.test.tsx`.
+- **PR #79**: Added Batch #8 cross-user and privacy boundary tests in `backend/tests/test_security_batch8_pr79.py`.
+- **PR #80**: Added Batch #8 cross-subsystem regression (`test_batch8_regression_pr80.py`), updated `CHANGELOG.md`, and ran full-stack verification.
+
 ## [v2.46.0] - 10-PR Batch #7 (PRs #61-#70)
 - **PR #61**: Added `GET /tournaments/v2/my-matches` and `/my-stats` for participants in `backend/app/api/v1/tournaments_v23.py`.
 - **PR #62**: Added `GET /teams/directory`, `GET /teams/my-requests`, and `DELETE /teams/{team_id}/join-requests/my` in `backend/app/api/v1/teams_v10.py`.
