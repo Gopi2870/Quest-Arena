@@ -66,8 +66,18 @@ export function Layout() {
       setUnreadCount(0);
       return;
     }
-    apiRequest<Array<{ is_read: boolean }>>("/notifications")
-      .then((items) => setUnreadCount(items.filter((n) => !n.is_read).length))
+    apiRequest<{ unread_count?: number; items?: Array<{ is_read: boolean }> } | Array<{ is_read: boolean }>>(
+      "/notifications"
+    )
+      .then((res) => {
+        if (Array.isArray(res)) {
+          setUnreadCount(res.filter((n) => !n.is_read).length);
+        } else if (typeof res.unread_count === "number") {
+          setUnreadCount(res.unread_count);
+        } else if (Array.isArray(res.items)) {
+          setUnreadCount(res.items.filter((n) => !n.is_read).length);
+        }
+      })
       .catch(() => {});
   }, [user, location.pathname]);
 

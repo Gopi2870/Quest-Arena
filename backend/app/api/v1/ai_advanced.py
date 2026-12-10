@@ -2,7 +2,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -48,6 +48,10 @@ class LearningPathOut(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class CompleteStepRequest(BaseModel):
+    step_index: int = Field(ge=0, le=50)
 
 
 class MentorChatRequest(BaseModel):
@@ -175,6 +179,42 @@ def create_learning_path(
     return lp
 
 
+@router.post("/learning-paths/{path_id}/complete-step", response_model=LearningPathOut)
+def complete_learning_path_step(
+    path_id: int,
+    payload: CompleteStepRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    lp = db.get(LearningPath, path_id)
+    if not lp or lp.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning path not found")
+    steps = [dict(s) if isinstance(s, dict) else {"title": str(s)} for s in (lp.steps or [])]
+    if payload.step_index >= len(steps):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Step index out of range")
+    steps[payload.step_index]["completed"] = True
+    done_count = sum(1 for s in steps if s.get("completed"))
+    lp.steps = steps
+    lp.progress_percent = int(round((done_count / len(steps)) * 100)) if steps else 0
+    db.add(lp)
+    db.commit()
+    db.refresh(lp)
+    return lp
+
+
+@router.delete("/learning-paths/{path_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_learning_path(
+    path_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    lp = db.get(LearningPath, path_id)
+    if not lp or lp.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learning path not found")
+    db.delete(lp)
+    db.commit()
+
+
 @router.get("/mentor/history", response_model=list[MentorMessageOut])
 def get_mentor_history(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     stmt = (
@@ -204,6 +244,16 @@ def chat_with_mentor(
     db.commit()
     db.refresh(assistant_msg)
     return assistant_msg
+
+
+@router.delete("/mentor/history")
+def clear_mentor_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    res = db.execute(delete(AIMentorMessage).where(AIMentorMessage.user_id == current_user.id))
+    db.commit()
+    return {"deleted": int(res.rowcount or 0)}
 
 
 @router.get("/prompts", response_model=list[PromptOut])

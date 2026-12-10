@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
-from app.models.idempotency import BackgroundJob
+from app.models.idempotency import BackgroundJob, IdempotencyRecord
 from app.models.user import User, UserRole
 from app.services.job_runner import enqueue_job, execute_job_with_retry
 
@@ -105,3 +107,48 @@ def list_dead_letter_jobs(
         }
         for j in jobs
     ]
+
+
+@router.get("/stats")
+def get_job_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(BackgroundJob.status, func.count(BackgroundJob.id))
+    if current_user.role != UserRole.ADMIN:
+        stmt = stmt.where(BackgroundJob.created_by_id == current_user.id)
+    rows = db.execute(stmt.group_by(BackgroundJob.status)).all()
+    by_status = {st: int(cnt) for st, cnt in rows}
+    return {"total": sum(by_status.values()), "by_status": by_status}
+
+
+@router.post("/admin/{job_id}/replay")
+def replay_dead_letter_job(
+    job_id: int,
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    job = db.get(BackgroundJob, job_id)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    if job.status == "completed":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Completed job cannot be replayed")
+    job.status = "queued"
+    job.attempts = 0
+    job.last_error = ""
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return {"id": job.id, "status": job.status, "attempts": job.attempts}
+
+
+@router.post("/admin/cleanup-idempotency")
+def cleanup_idempotency_records(
+    older_than_hours: int = Query(default=24, ge=1, le=8760),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    cutoff = datetime.now(UTC) - timedelta(hours=older_than_hours)
+    res = db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.created_at < cutoff))
+    db.commit()
+    return {"deleted": int(res.rowcount or 0)}
