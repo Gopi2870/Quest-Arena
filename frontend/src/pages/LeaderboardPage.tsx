@@ -52,11 +52,21 @@ export function LeaderboardPage() {
   const [catEntries, setCatEntries] = useState<Array<{ rank: number; username: string; passed_count: number; average_score: number }>>([]);
   const [badges, setBadges] = useState<BadgeItem[]>([]);
   const [catalog, setCatalog] = useState<RewardCatalogEntry[]>([]);
+  const [myRank, setMyRank] = useState<{ rank: number; total_users: number; percentile: number; xp_to_next_rank: number } | null>(null);
   const [rewardMsg, setRewardMsg] = useState("");
 
   useEffect(() => {
     void apiRequest<BadgeItem[]>("/gamification/badges").then(setBadges).catch(() => {});
     void apiRequest<RewardCatalogEntry[]>("/gamification/rewards/catalog").then(setCatalog).catch(() => {});
+    if (user) {
+      void apiRequest<{ rank: number; total_users: number; percentile: number; xp_to_next_rank: number }>(
+        "/gamification/leaderboard/me"
+      )
+        .then(setMyRank)
+        .catch(() => {});
+    } else {
+      setMyRank(null);
+    }
   }, [user]);
 
   const handleRedeem = async (item: RewardCatalogEntry) => {
@@ -106,6 +116,19 @@ export function LeaderboardPage() {
           onChange={setTab}
         />
       </div>
+
+      {myRank && (
+        <div className="rounded-xl bg-indigo-950/40 border border-indigo-500/30 px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-sm">
+          <div>
+            <span className="text-slate-400">Your Global Rank:</span>{" "}
+            <span className="font-bold text-amber-400">#{myRank.rank}</span>{" "}
+            <span className="text-slate-400">of {myRank.total_users} (Top {myRank.percentile}%)</span>
+          </div>
+          <div className="text-xs text-indigo-300">
+            {myRank.xp_to_next_rank > 0 ? `${myRank.xp_to_next_rank} XP to next rank` : "Leading the arena!"}
+          </div>
+        </div>
+      )}
 
       {tab === "global" && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
