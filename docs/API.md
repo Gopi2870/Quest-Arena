@@ -49,3 +49,29 @@ Base URL: `/api/v1` (Health check at `GET /health`).
 - `GET /webhooks`, `POST /webhooks`, `POST /webhooks/{id}/test`, `GET /webhooks/{id}/deliveries`, `DELETE /webhooks/{id}`
 - `GET /billing/plans`, `GET /billing/subscription`, `POST /billing/checkout`, `POST /billing/cancel`, `GET /billing/invoices`, `POST /billing/promo-codes`, `POST /billing/webhook/stripe`
 - `GET /admin/metrics`, `GET /admin/feature-flags`, `PUT /admin/feature-flags/{key}`, `POST /admin/users/{id}/status`
+
+## Extended v2/v3 Platform Endpoints
+
+### Authentication & System Observability
+- `POST /auth/logout` — Revokes the current access token in `revoked_tokens`.
+- `GET /system/health/live`, `GET /system/health/ready`, `GET /system/metrics` (admin telemetry).
+- `POST /jobs/enqueue`, `GET /jobs/my`, `POST /jobs/{id}/run`, `GET /jobs/admin/dead-letter` (admin).
+
+### AI Governance & Quotas (`/ai/v2`, `/ai/v3`)
+- `GET /ai/v2/providers/health`, `POST /ai/v2/drafts/generate`, `GET /ai/v2/drafts`, `POST /ai/v2/drafts/{id}/review`.
+- `GET /ai/v2/models`, `POST /ai/v2/models`, `GET /ai/v2/cost-summary`, `POST /ai/v2/evaluations`, `POST /ai/v2/evaluations/run`.
+- `GET /ai/v3/quota/my`, `POST /ai/v3/quota/consume`, `PUT /ai/v3/quota/{user_id}`, `POST /ai/v3/prompts`, `GET /ai/v3/prompts`, `GET /ai/v3/feedback/summary`.
+
+### Assessments, Similarity & Rubrics (`/assessments/v2`, `/assessments/v3`)
+- `GET /assessments/v2/languages`, `POST /assessments/v2/safety-check`, `POST /assessments/v2/submissions/{id}/similarity`, `GET /assessments/v2/quiz/{challenge_id}/item-analysis`, `GET /assessments/v2/evaluators/performance`.
+- `POST /assessments/v3/rubrics`, `GET /assessments/v3/rubrics`, `PUT /assessments/v3/challenges/{id}/schedule`, `GET /assessments/v3/challenges/{id}/schedule`.
+
+### Gamification Quests & Tournaments v2
+- `POST /gamification/v2/quests`, `GET /gamification/v2/quests/my`, `POST /gamification/v2/quests/{id}/progress`, `POST /gamification/v2/quests/{id}/claim`, `GET /gamification/v2/rewards/analytics`.
+- `POST /tournaments/v2/{id}/divisions`, `GET /tournaments/v2/{id}/divisions`, `PUT /tournaments/v2/matches/{id}/schedule`, `POST /tournaments/v2/matches/{id}/disputes`, `GET /tournaments/v2/{id}/disputes`, `POST /tournaments/v2/disputes/{id}/resolve`, `GET /tournaments/v2/matches/history`.
+
+### Organizations Enterprise, BI & Security
+- `POST /organizations/v2/{id}/bulk-onboard`, `POST /organizations/v2/{id}/campaigns`, `GET /organizations/v2/{id}/campaigns`, `GET|PUT /organizations/v2/{id}/config`, `GET /organizations/v2/{id}/audit-logs`, `GET /organizations/v2/{id}/export.csv`.
+- `GET /analytics/v2/conversion-funnel`, `GET /analytics/v2/category-accuracy`, `GET /analytics/v2/retention`, `GET /analytics/v2/xp-economy`, `GET /analytics/v2/export/platform.csv`.
+- `GET /analytics/v3/revenue`, `GET /analytics/v3/organizations/comparison`, `GET /analytics/v3/skill-progression/my`.
+- `POST /security/v2/validate-upload`, `POST /security/v2/validate-webhook-url`, `GET /security/v2/posture`.
