@@ -2,6 +2,13 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.34.0] - Phase 33 & 34 AI Quotas, Prompt Versions, Rubric Templates & Aptitude Workspace
+- Added `DesignRubricTemplate`, `AssessmentScheduleWindow`, and `AIUsageQuota` models in `backend/app/models/assessment_v34.py` and migration `0038_ai_quotas_and_rubrics_v34`.
+- Added daily AI quota enforcement, prompt version auto-increment, and feedback summary in `backend/app/services/ai_quota_service.py` and `/api/v1/ai/v3/*` in `backend/app/api/v1/ai_v33.py`.
+- Added `/api/v1/assessments/v3/rubrics` and `/challenges/{id}/schedule` in `backend/app/api/v1/assessments_v34.py`.
+- Added dedicated `AptitudeWorkspacePage` (`/aptitude`) in `frontend/src/pages/AptitudeWorkspacePage.tsx`.
+- Added `backend/tests/test_ai_and_assessments_v34.py` (78 backend tests).
+
 ## [v2.37.0] - Phase 37 Advanced Gamification Quests & Anti-Abuse
 - Added `QuestDefinition` and `UserQuestProgress` models in `backend/app/models/quests_v37.py` and migration `0037_gamification_quests_v37`.
 - Added cadence-aware quest progression (`daily`, `weekly`, `seasonal`), idempotent XP claims, and hourly XP velocity anti-abuse guard (`MAX_HOURLY_QUEST_XP = 2000`) in `backend/app/services/quests_v37.py`.
