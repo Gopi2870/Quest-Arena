@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
+from app.models.mentorship_goals_pr25 import MentorshipGoal
 from app.models.user import User
 from app.services.gamification_service import award_xp
 
@@ -23,6 +24,25 @@ class SessionRequest(BaseModel):
     mentor_user_id: int
     topic: str = Field(min_length=3, max_length=200)
     notes: str = ""
+
+
+class AvailabilityRequest(BaseModel):
+    is_available: bool
+
+
+class GoalCreateRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+
+
+class GoalOut(BaseModel):
+    id: int
+    session_id: int
+    title: str
+    completed: bool
+    completed_by_id: int | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
 
 
 class SessionOut(BaseModel):
@@ -117,6 +137,8 @@ def request_session(
     mentor = db.scalar(select(MentorProfile).where(MentorProfile.user_id == payload.mentor_user_id))
     if not mentor:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mentor profile not found")
+    if not mentor.is_available:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mentor is currently unavailable")
 
     sess = MentorshipSession(
         mentor_user_id=payload.mentor_user_id,
@@ -124,6 +146,100 @@ def request_session(
         topic=payload.topic,
         notes=payload.notes,
     )
+    db.add(sess)
+    db.commit()
+    db.refresh(sess)
+    return sess
+
+
+@router.post("/availability")
+def set_mentor_availability(
+    payload: AvailabilityRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    profile = db.scalar(select(MentorProfile).where(MentorProfile.user_id == current_user.id))
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mentor profile not found")
+    profile.is_available = payload.is_available
+    db.add(profile)
+    db.commit()
+    return {"user_id": current_user.id, "is_available": profile.is_available}
+
+
+def _require_session_participant(db: Session, session_id: int, user_id: int) -> MentorshipSession:
+    sess = db.get(MentorshipSession, session_id)
+    if not sess:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    if sess.mentee_user_id != user_id and sess.mentor_user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a participant in this session")
+    return sess
+
+
+@router.get("/sessions/{session_id}/goals", response_model=list[GoalOut])
+def list_session_goals(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_session_participant(db, session_id, current_user.id)
+    return list(
+        db.scalars(
+            select(MentorshipGoal)
+            .where(MentorshipGoal.session_id == session_id)
+            .order_by(MentorshipGoal.id.asc())
+        ).all()
+    )
+
+
+@router.post("/sessions/{session_id}/goals", response_model=GoalOut, status_code=status.HTTP_201_CREATED)
+def add_session_goal(
+    session_id: int,
+    payload: GoalCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_session_participant(db, session_id, current_user.id)
+    goal = MentorshipGoal(session_id=session_id, title=payload.title.strip())
+    db.add(goal)
+    db.commit()
+    db.refresh(goal)
+    return goal
+
+
+@router.post("/sessions/{session_id}/goals/{goal_id}/toggle", response_model=GoalOut)
+def toggle_session_goal(
+    session_id: int,
+    goal_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_session_participant(db, session_id, current_user.id)
+    goal = db.scalar(
+        select(MentorshipGoal).where(MentorshipGoal.id == goal_id, MentorshipGoal.session_id == session_id)
+    )
+    if not goal:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found")
+    goal.completed = not goal.completed
+    goal.completed_by_id = current_user.id if goal.completed else None
+    db.add(goal)
+    db.commit()
+    db.refresh(goal)
+    return goal
+
+
+@router.post("/sessions/{session_id}/accept", response_model=SessionOut)
+def accept_session(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sess = _require_session_participant(db, session_id, current_user.id)
+    if sess.mentor_user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only assigned mentor can accept")
+    if sess.status == MentorshipStatus.COMPLETED:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Session already completed")
+    sess.status = MentorshipStatus.ACCEPTED
     db.add(sess)
     db.commit()
     db.refresh(sess)

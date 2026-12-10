@@ -44,6 +44,20 @@ export function DeveloperPortalPage() {
     setNotice(`Test webhook delivered (HTTP ${res.status_code}).`);
   };
 
+  const handleRotateSecret = async (id: number) => {
+    const res = await apiRequest<WebhookItem & { secret: string }>(`/webhooks/${id}/rotate-secret`, {
+      method: "POST",
+    });
+    setNewSecret(res.secret);
+    setNotice("Webhook signing secret rotated.");
+  };
+
+  const handleToggle = async (id: number) => {
+    const res = await apiRequest<WebhookItem>(`/webhooks/${id}/toggle`, { method: "POST" });
+    setNotice(`Webhook ${res.is_active ? "resumed" : "paused"}.`);
+    await load();
+  };
+
   const handleDelete = async (id: number) => {
     await apiRequest(`/webhooks/${id}`, { method: "DELETE" });
     await load();
@@ -94,6 +108,12 @@ export function DeveloperPortalPage() {
               <div className="flex gap-2">
                 <Button size="sm" variant="secondary" onClick={() => void handlePing(h.id)}>
                   <Send className="w-3.5 h-3.5" /> Test Ping
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => void handleRotateSecret(h.id)}>
+                  Rotate Secret
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => void handleToggle(h.id)}>
+                  {h.is_active ? "Pause" : "Resume"}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => void handleDelete(h.id)}>
                   <Trash2 className="w-4 h-4 text-rose-400" />

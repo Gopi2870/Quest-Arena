@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
+from app.models.audit import AuditLog
 from app.models.certificate import Certificate
 from app.models.challenge import Challenge, Submission
 from app.models.gamification import Badge, UserBadge
@@ -151,3 +152,38 @@ def get_public_portfolio(
         ],
         "badges": [{"code": b.code, "name": b.name, "description": b.description} for b in badges],
     }
+
+
+class EndorseSkillRequest(BaseModel):
+    skill: str = Field(min_length=1, max_length=60)
+
+
+@router.post("/public/{username}/endorse-skill")
+def endorse_public_skill(
+    username: str,
+    payload: EndorseSkillRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    target = db.scalar(select(User).where(User.username == username))
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if target.id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot endorse your own skill")
+    prof = _get_or_create_profile(db, target.id)
+    if not prof.is_public:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Portfolio is private")
+    skill_norm = payload.skill.strip()
+    if skill_norm.lower() not in {s.lower() for s in (prof.skills or [])}:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Skill not listed on portfolio")
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="portfolio.skill_endorsed",
+            resource_type="user",
+            resource_id=str(target.id),
+            details={"skill": skill_norm},
+        )
+    )
+    db.commit()
+    return {"endorsed": True, "username": target.username, "skill": skill_norm}

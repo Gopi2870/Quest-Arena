@@ -61,9 +61,15 @@ def create_webhook(
     db: Session = Depends(get_db),
 ):
     secret = f"whsec_{secrets.token_hex(16)}"
+    normalized_url = payload.url.strip()
+    if not normalized_url.startswith(("https://", "http://")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Webhook URL must use http:// or https://",
+        )
     ep = WebhookEndpoint(
         user_id=current_user.id,
-        url=payload.url,
+        url=normalized_url,
         secret=secret,
         events=payload.events,
     )
@@ -107,6 +113,65 @@ def list_webhook_deliveries(
         .limit(25)
     )
     return list(db.scalars(stmt).all())
+
+
+@router.post("/{webhook_id}/rotate-secret", response_model=WebhookCreatedOut)
+def rotate_webhook_secret(
+    webhook_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ep = db.get(WebhookEndpoint, webhook_id)
+    if not ep or ep.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found")
+    ep.secret = f"whsec_{secrets.token_hex(16)}"
+    db.add(ep)
+    db.commit()
+    db.refresh(ep)
+    return WebhookCreatedOut(**WebhookOut.model_validate(ep).model_dump(), secret=ep.secret)
+
+
+@router.post("/{webhook_id}/toggle", response_model=WebhookOut)
+def toggle_webhook_active(
+    webhook_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ep = db.get(WebhookEndpoint, webhook_id)
+    if not ep or ep.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found")
+    ep.is_active = not ep.is_active
+    db.add(ep)
+    db.commit()
+    db.refresh(ep)
+    return ep
+
+
+@router.post("/{webhook_id}/deliveries/{delivery_id}/retry", response_model=DeliveryOut)
+def retry_webhook_delivery(
+    webhook_id: int,
+    delivery_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ep = db.get(WebhookEndpoint, webhook_id)
+    if not ep or ep.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found")
+    orig = db.scalar(
+        select(WebhookDelivery).where(
+            WebhookDelivery.id == delivery_id,
+            WebhookDelivery.webhook_id == webhook_id,
+        )
+    )
+    if not orig:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Delivery not found")
+    return deliver_webhook(
+        db,
+        ep,
+        event_type=orig.event_type,
+        payload={"retry_of_delivery_id": orig.id},
+        dry_run=True,
+    )
 
 
 @router.delete("/{webhook_id}", status_code=status.HTTP_204_NO_CONTENT)

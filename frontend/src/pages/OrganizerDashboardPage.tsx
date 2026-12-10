@@ -41,6 +41,14 @@ export function OrganizerDashboardPage() {
   const [tplName, setTplName] = useState("");
   const [tplCategory, setTplCategory] = useState("coding");
   const [tplDesc, setTplDesc] = useState("");
+  const [funnel, setFunnel] = useState<{
+    challenge_id: number;
+    title: string;
+    registered_count: number;
+    submitted_users_count: number;
+    passed_users_count: number;
+    drop_off_rate_percent: number;
+  } | null>(null);
   const [notice, setNotice] = useState("");
 
   const loadData = async () => {
@@ -92,6 +100,18 @@ export function OrganizerDashboardPage() {
       body: JSON.stringify({ change_summary: "Organizer studio snapshot" }),
     });
     setNotice(`Saved challenge version v${res.version_number}.`);
+  };
+
+  const handleLoadFunnel = async (challengeId: number) => {
+    const res = await apiRequest<{
+      challenge_id: number;
+      title: string;
+      registered_count: number;
+      submitted_users_count: number;
+      passed_users_count: number;
+      drop_off_rate_percent: number;
+    }>(`/analytics/v2/organizer/challenges/${challengeId}/funnel`);
+    setFunnel(res);
   };
 
   return (
@@ -154,6 +174,9 @@ export function OrganizerDashboardPage() {
                     <div className="text-xs text-slate-400">Avg Score</div>
                     <div className="font-bold text-indigo-300">{ch.average_score}</div>
                   </div>
+                  <Button size="sm" variant="secondary" onClick={() => void handleLoadFunnel(ch.id)}>
+                    Funnel
+                  </Button>
                   <Button size="sm" variant="secondary" onClick={() => void handleSnapshotVersion(ch.id)}>
                     <History className="w-3.5 h-3.5" /> Snapshot
                   </Button>
@@ -162,6 +185,25 @@ export function OrganizerDashboardPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {funnel && (
+        <Card title={`Challenge Funnel: ${funnel.title}`} subtitle="Persisted registration-to-pass conversion">
+          <div className="flex flex-wrap gap-6 text-sm">
+            <div>
+              <span className="text-slate-400">Registered:</span> <span className="font-bold">{funnel.registered_count}</span>
+            </div>
+            <div>
+              <span className="text-slate-400">Submitted:</span> <span className="font-bold">{funnel.submitted_users_count}</span>
+            </div>
+            <div>
+              <span className="text-slate-400">Passed:</span> <span className="font-bold text-emerald-400">{funnel.passed_users_count}</span>
+            </div>
+            <div>
+              <span className="text-slate-400">Drop-off:</span> <span className="font-bold text-amber-400">{funnel.drop_off_rate_percent}%</span>
+            </div>
+          </div>
+        </Card>
       )}
 
       <Card title="Challenge Templates" subtitle="Save reusable blueprints and launch new quests in one click.">

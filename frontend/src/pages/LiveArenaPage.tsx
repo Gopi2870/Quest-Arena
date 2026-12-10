@@ -64,6 +64,13 @@ export function LiveArenaPage() {
   const joinRoom = (code: string) => {
     wsRef.current?.close();
     setFeed([]);
+    void apiRequest<Array<{ event_type: string; actor_username: string }>>(`/arena/rooms/${code}/events?limit=8`)
+      .then((evs) => {
+        if (evs.length > 0) {
+          setFeed(evs.map((e) => `[${e.event_type}] ${e.actor_username}`));
+        }
+      })
+      .catch(() => {});
     const ws = new WebSocket(`${WS_BASE}/ws/arena/${code}?username=${encodeURIComponent(playerName)}`);
     wsRef.current = ws;
 
@@ -75,6 +82,23 @@ export function LiveArenaPage() {
       if (msg.type === "match_started") setTimeLeft(60);
       if (msg.event) setFeed((prev) => [msg.event, ...prev].slice(0, 12));
     };
+  };
+
+  const requestRematch = async () => {
+    if (!activeRoom || !user) return;
+    const res = await apiRequest<{ room: ArenaRoom }>(`/arena/rooms/${activeRoom.code}/rematch`, {
+      method: "POST",
+    });
+    setActiveRoom(res.room);
+    setTimeLeft(60);
+  };
+
+  const forfeitMatch = async () => {
+    if (!activeRoom || !user) return;
+    const res = await apiRequest<{ room: ArenaRoom }>(`/arena/rooms/${activeRoom.code}/forfeit`, {
+      method: "POST",
+    });
+    setActiveRoom(res.room);
   };
 
   const createAndJoinRoom = async () => {
@@ -187,6 +211,22 @@ export function LiveArenaPage() {
                 >
                   <Play className="w-4 h-4" /> {activeRoom.status === "live" ? "Restart" : "Start Match"}
                 </button>
+                {user && (
+                  <>
+                    <button
+                      onClick={() => void requestRematch()}
+                      className="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-xs"
+                    >
+                      Rematch
+                    </button>
+                    <button
+                      onClick={() => void forfeitMatch()}
+                      className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/60 border border-slate-700 font-semibold text-xs"
+                    >
+                      Forfeit
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 

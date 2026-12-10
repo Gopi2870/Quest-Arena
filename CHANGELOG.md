@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.42.0] - 10-PR Batch #3 (PRs #21-#30)
+- **PR #21**: Added `ArenaMatchEvent` model, migration `0040_arena_telemetry_pr21`, `GET /arena/rooms/{code}/events`, authenticated `rematch`/`forfeit` endpoints, `GET /matchmaking/history/my`, and `LiveArenaPage.tsx` integration.
+- **PR #22**: Added `GET /snippets/templates` multi-language starters, `GET /snippets/my`, owner-guarded `PATCH /snippets/{id}`, language/search filtering, and `PlaygroundPage.tsx` template selector.
+- **PR #23**: Added `POST /question-bank/bulk-import` with validation/skip reporting, `GET /question-bank/stats`, difficulty filtering, author-guarded `DELETE /question-bank/{id}`, and `QuestionBankPage.tsx` stats/filter UI.
+- **PR #24**: Added `GET /designs/submissions/{id}/versions`, owner-guarded `POST /designs/submissions/{id}/revision-request/{rev_id}/resolve`, and `GET /designs/submissions/{id}/rubric-summary`.
+- **PR #25**: Added `MentorshipGoal` model, migration `0041_mentorship_goals_pr25`, `POST /mentorship/availability` toggle & enforcement, mentor-only `accept`, and participant-guarded session goals CRUD/toggle.
+- **PR #26**: Added `StudyRoomTask` & `StudyRoomTimer` models, migration `0042_study_room_tasks_pr26`, member-guarded task checklist endpoints, and host-only Pomodoro timer & room close controls.
+- **PR #27**: Fixed `holder_username` in certificate verification, added XSS-escaped `GET /portfolio/certificates/{code}/printable`, added `POST /portfolio/public/{username}/endorse-skill`, and updated `PortfolioPage.tsx`.
+- **PR #28**: Added organizer-guarded `GET /analytics/v2/organizer/challenges/{id}/funnel` and `/export` CSV endpoints, plus funnel view in `OrganizerDashboardPage.tsx`.
+- **PR #29**: Added webhook URL scheme validation, `POST /webhooks/{id}/rotate-secret`, `/toggle`, `/deliveries/{id}/retry`, and `DeveloperPortalPage.tsx` controls.
+- **PR #30**: Added Batch #3 frontend Vitest tests (`pages_batch3.test.tsx`), backend cross-subsystem regression (`test_batch3_regression_pr30.py`), and full-stack verification.
+
 ## [v2.41.0] - 10-PR Batch #2 (PRs #11-#20)
 - **PR #11**: Added unique JWT `jti` claims, refresh-token rotation with reuse detection (revoking all user sessions + audit logging), and `POST /api/v1/users/me/sessions/cleanup-expired` (`backend/app/core/security.py`, `backend/app/api/v1/auth.py`, `backend/app/api/v1/users.py`).
 - **PR #12**: Enforced `ChallengeStatus.PUBLISHED` and `AssessmentScheduleWindow` deadline guards on challenge registration/submission, and added `POST /challenges/{id}/transition` & `GET /challenges/{id}/eligibility` (`backend/app/api/v1/challenges.py`).

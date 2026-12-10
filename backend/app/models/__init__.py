@@ -2,6 +2,7 @@ from app.models.ai_ext import AIFeedbackRating, AIMentorMessage, LearningPath, P
 from app.models.ai_log import AIInteractionLog
 from app.models.ai_v21 import AIEvaluationCase, AIGeneratedDraft, AIModelConfig
 from app.models.aptitude import AptitudePracticeSession
+from app.models.arena_telemetry_pr21 import ArenaMatchEvent
 from app.models.assessment_v34 import AIUsageQuota, AssessmentScheduleWindow, DesignRubricTemplate
 from app.models.audit import AuditLog
 from app.models.auth_ext import (
@@ -46,6 +47,7 @@ from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.idempotency import BackgroundJob, IdempotencyRecord, RevokedToken
 from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerRating
 from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
+from app.models.mentorship_goals_pr25 import MentorshipGoal
 from app.models.messaging import DirectMessage, ScheduledReminder
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
@@ -64,6 +66,7 @@ from app.models.season import Season, SeasonStanding
 from app.models.snippet import CodeSnippet
 from app.models.solution import SharedSolution
 from app.models.study_room import StudyRoom, StudyRoomNote, StudyRoomParticipant
+from app.models.study_room_tasks_pr26 import StudyRoomTask, StudyRoomTimer
 from app.models.team_ext import TeamMessage
 from app.models.team_v10 import TeamJoinRequest
 from app.models.tournament import (
@@ -190,4 +193,8 @@ __all__ = [
     "AssessmentScheduleWindow",
     "AIUsageQuota",
     "QuizSession",
+    "ArenaMatchEvent",
+    "MentorshipGoal",
+    "StudyRoomTask",
+    "StudyRoomTimer",
 ]
