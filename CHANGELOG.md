@@ -2,6 +2,18 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.49.0] - 10-PR Batch #10 (PRs #91-#100)
+- **PR #91**: Added `GET /seasons/active` and `GET /seasons/my-history` in `backend/app/api/v1/seasons.py`.
+- **PR #92**: Added `GET /communications/messages/unread-count` and `POST /communications/conversations/{peer_username}/read` in `backend/app/api/v1/communications_v15.py`.
+- **PR #93**: Added `GET /rewards/referrals/validate/{referral_code}` and `GET /rewards/referrals/my` in `backend/app/api/v1/rewards.py`.
+- **PR #94**: Added `GET /coding/my-stats` and `GET /coding/my-submissions` (with `language` filter) in `backend/app/api/v1/coding_engine.py`.
+- **PR #95**: Added `GET /quiz/sessions/my-stats` in `backend/app/api/v1/quiz_sessions_pr14.py`.
+- **PR #96**: Added `status_filter` & `job_type` filters on `GET /jobs/my` and owner/admin-guarded `POST /jobs/{job_id}/cancel` in `backend/app/api/v1/jobs_v31.py`.
+- **PR #97**: Added `GET /security/v2/my-checklist` in `backend/app/api/v1/security_v26.py`.
+- **PR #98**: Connected `frontend/src/pages/SettingsPage.tsx` to `GET /security/v2/my-checklist` and added Batch #10 integration tests in `frontend/src/pages/pages_batch10.test.tsx`.
+- **PR #99**: Added Batch #10 cross-user isolation boundary tests in `backend/tests/test_security_batch10_pr99.py`.
+- **PR #100**: Added Batch #10 cross-subsystem regression (`test_batch10_regression_pr100.py`), updated `CHANGELOG.md`, and ran full-stack verification.
+
 ## [v2.48.0] - 10-PR Batch #9 (PRs #81-#90)
 - **PR #81**: Added `GET /question-bank/random-set` and `GET /question-bank/my` in `backend/app/api/v1/question_bank.py`.
 - **PR #82**: Added `GET /gamification/ledger/history` (direction/pagination) and `GET /gamification/rewards/popular` in `backend/app/api/v1/gamification_v8.py`.
