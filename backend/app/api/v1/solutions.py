@@ -9,7 +9,8 @@ from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.challenge import Challenge, Submission
 from app.models.solution import SharedSolution
-from app.models.user import User
+from app.models.solution_votes_pr32 import SolutionVote
+from app.models.user import User, UserRole
 
 router = APIRouter(prefix="/solutions", tags=["Peer Solutions & Editorials"])
 
@@ -19,6 +20,12 @@ class SolutionCreate(BaseModel):
     language: str = "python"
     code_or_notes: str = Field(min_length=5)
     complexity_notes: str = ""
+
+
+class SolutionUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=3, max_length=200)
+    code_or_notes: str | None = Field(default=None, min_length=5)
+    complexity_notes: str | None = None
 
 
 class SolutionOut(BaseModel):
@@ -36,12 +43,15 @@ class SolutionOut(BaseModel):
 
 
 @router.get("/challenge/{challenge_id}", response_model=list[SolutionOut])
-def list_challenge_solutions(challenge_id: int, db: Session = Depends(get_db)):
-    stmt = (
-        select(SharedSolution)
-        .where(SharedSolution.challenge_id == challenge_id)
-        .order_by(SharedSolution.upvotes.desc(), SharedSolution.created_at.desc())
-    )
+def list_challenge_solutions(
+    challenge_id: int,
+    language: str | None = None,
+    db: Session = Depends(get_db),
+):
+    stmt = select(SharedSolution).where(SharedSolution.challenge_id == challenge_id)
+    if language:
+        stmt = stmt.where(SharedSolution.language == language.strip().lower())
+    stmt = stmt.order_by(SharedSolution.upvotes.desc(), SharedSolution.created_at.desc())
     return list(db.scalars(stmt).all())
 
 
@@ -86,14 +96,85 @@ def publish_solution(
 @router.post("/{solution_id}/upvote", response_model=SolutionOut)
 def upvote_solution(
     solution_id: int,
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     sol = db.get(SharedSolution, solution_id)
     if not sol:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Solution not found")
-    sol.upvotes += 1
+    existing = db.scalar(
+        select(SolutionVote).where(
+            SolutionVote.solution_id == solution_id,
+            SolutionVote.user_id == current_user.id,
+        )
+    )
+    if not existing:
+        db.add(SolutionVote(solution_id=solution_id, user_id=current_user.id))
+        sol.upvotes += 1
+        db.add(sol)
+        db.commit()
+        db.refresh(sol)
+    return sol
+
+
+@router.delete("/{solution_id}/upvote", response_model=SolutionOut)
+def remove_upvote(
+    solution_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sol = db.get(SharedSolution, solution_id)
+    if not sol:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Solution not found")
+    existing = db.scalar(
+        select(SolutionVote).where(
+            SolutionVote.solution_id == solution_id,
+            SolutionVote.user_id == current_user.id,
+        )
+    )
+    if existing:
+        db.delete(existing)
+        sol.upvotes = max(0, sol.upvotes - 1)
+        db.add(sol)
+        db.commit()
+        db.refresh(sol)
+    return sol
+
+
+@router.patch("/{solution_id}", response_model=SolutionOut)
+def update_solution(
+    solution_id: int,
+    payload: SolutionUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sol = db.get(SharedSolution, solution_id)
+    if not sol:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Solution not found")
+    if sol.author_id != current_user.id and current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not solution author")
+    if payload.title is not None:
+        sol.title = payload.title
+    if payload.code_or_notes is not None:
+        sol.code_or_notes = payload.code_or_notes
+    if payload.complexity_notes is not None:
+        sol.complexity_notes = payload.complexity_notes
     db.add(sol)
     db.commit()
     db.refresh(sol)
     return sol
+
+
+@router.delete("/{solution_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_solution(
+    solution_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sol = db.get(SharedSolution, solution_id)
+    if not sol:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Solution not found")
+    if sol.author_id != current_user.id and current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not solution author")
+    db.delete(sol)
+    db.commit()
