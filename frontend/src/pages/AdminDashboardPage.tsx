@@ -159,9 +159,9 @@ export function AdminDashboardPage() {
             <Badge tone={opHealth.database_connected ? "emerald" : "rose"}>
               DB: {opHealth.database_connected ? "Connected" : "Degraded"}
             </Badge>
-            <Badge tone="indigo">Sandbox: {opHealth.providers.sandbox}</Badge>
-            <Badge tone="indigo">AI: {opHealth.providers.ai}</Badge>
-            <Badge tone="indigo">Billing: {opHealth.providers.billing}</Badge>
+            <Badge tone="indigo">Sandbox: {opHealth.providers?.sandbox ?? "unknown"}</Badge>
+            <Badge tone="indigo">AI: {opHealth.providers?.ai ?? "unknown"}</Badge>
+            <Badge tone="indigo">Billing: {opHealth.providers?.billing ?? "unknown"}</Badge>
           </div>
         </Card>
       )}
