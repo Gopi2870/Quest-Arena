@@ -1,13 +1,14 @@
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user
+from app.models.ai_ext import AIFeedbackRating
 from app.models.ai_log import AIInteractionLog
 from app.models.user import User
 from app.services.ai_service import generate_feedback, generate_quiz_questions, recommend_challenges
@@ -38,6 +39,13 @@ class AIHistoryOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RecommendationFeedbackRequest(BaseModel):
+    interaction_id: int
+    rating: int = Field(ge=1, le=5)
+    helpful: bool = True
+    notes: str = Field(default="", max_length=500)
+
+
 @router.get("/recommendations")
 def get_recommendations(
     limit: int = Query(default=5, ge=1, le=20),
@@ -45,7 +53,53 @@ def get_recommendations(
     db: Session = Depends(get_db),
 ):
     recs = recommend_challenges(db, current_user, limit=limit)
-    return {"user_id": current_user.id, "recommendations": recs}
+    log = AIInteractionLog(
+        user_id=current_user.id,
+        action="recommendations",
+        provider="heuristic",
+        prompt_summary=f"Recommended {len(recs)} challenges (limit={limit})",
+        response_payload={"recommendations": recs},
+    )
+    db.add(log)
+    db.commit()
+    db.refresh(log)
+    return {"interaction_id": log.id, "user_id": current_user.id, "recommendations": recs}
+
+
+@router.get("/recommendations/history", response_model=list[AIHistoryOut])
+def get_recommendation_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(AIInteractionLog)
+        .where(AIInteractionLog.user_id == current_user.id, AIInteractionLog.action == "recommendations")
+        .order_by(AIInteractionLog.created_at.desc())
+        .limit(20)
+    )
+    return list(db.scalars(stmt).all())
+
+
+@router.post("/recommendations/feedback", status_code=status.HTTP_201_CREATED)
+def rate_recommendation(
+    payload: RecommendationFeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    log = db.get(AIInteractionLog, payload.interaction_id)
+    if not log or log.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation interaction not found")
+    fb = AIFeedbackRating(
+        interaction_id=log.id,
+        user_id=current_user.id,
+        rating=payload.rating,
+        helpful=payload.helpful,
+        notes=payload.notes,
+    )
+    db.add(fb)
+    db.commit()
+    db.refresh(fb)
+    return {"id": fb.id, "interaction_id": fb.interaction_id, "rating": fb.rating, "helpful": fb.helpful}
 
 
 @router.post("/feedback")
@@ -93,7 +147,10 @@ def get_ai_history(
 ):
     stmt = (
         select(AIInteractionLog)
-        .where(AIInteractionLog.user_id == current_user.id)
+        .where(
+            AIInteractionLog.user_id == current_user.id,
+            AIInteractionLog.action != "recommendations",
+        )
         .order_by(AIInteractionLog.created_at.desc())
         .limit(25)
     )
