@@ -33,8 +33,9 @@ export function RegisterPage() {
       {error && <div className="mb-4 p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 text-sm">{error}</div>}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm text-slate-300 mb-1">Email</label>
+          <label htmlFor="reg-email" className="block text-sm text-slate-300 mb-1">Email</label>
           <input
+            id="reg-email"
             type="email"
             required
             value={email}
@@ -43,8 +44,9 @@ export function RegisterPage() {
           />
         </div>
         <div>
-          <label className="block text-sm text-slate-300 mb-1">Username</label>
+          <label htmlFor="reg-username" className="block text-sm text-slate-300 mb-1">Username</label>
           <input
+            id="reg-username"
             type="text"
             required
             minLength={3}
@@ -54,8 +56,9 @@ export function RegisterPage() {
           />
         </div>
         <div>
-          <label className="block text-sm text-slate-300 mb-1">Full Name</label>
+          <label htmlFor="reg-fullname" className="block text-sm text-slate-300 mb-1">Full Name</label>
           <input
+            id="reg-fullname"
             type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
@@ -63,8 +66,9 @@ export function RegisterPage() {
           />
         </div>
         <div>
-          <label className="block text-sm text-slate-300 mb-1">Password</label>
+          <label htmlFor="reg-password" className="block text-sm text-slate-300 mb-1">Password</label>
           <input
+            id="reg-password"
             type="password"
             required
             minLength={8}
