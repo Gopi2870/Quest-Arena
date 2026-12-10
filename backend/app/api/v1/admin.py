@@ -1,7 +1,7 @@
 import csv
 import io
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
@@ -185,3 +185,63 @@ def export_audit_logs_csv(
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="questarena_audit_logs.csv"'},
     )
+
+
+@router.get("/audit-logs")
+def list_audit_logs(
+    action_prefix: str | None = Query(default=None, max_length=80),
+    resource_type: str | None = Query(default=None, max_length=64),
+    user_id: int | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    stmt = select(AuditLog)
+    count_stmt = select(func.count(AuditLog.id))
+    if action_prefix:
+        stmt = stmt.where(AuditLog.action.ilike(f"{action_prefix.strip()}%"))
+        count_stmt = count_stmt.where(AuditLog.action.ilike(f"{action_prefix.strip()}%"))
+    if resource_type:
+        stmt = stmt.where(AuditLog.resource_type == resource_type.strip())
+        count_stmt = count_stmt.where(AuditLog.resource_type == resource_type.strip())
+    if user_id is not None:
+        stmt = stmt.where(AuditLog.user_id == user_id)
+        count_stmt = count_stmt.where(AuditLog.user_id == user_id)
+
+    total = int(db.scalar(count_stmt) or 0)
+    rows = list(db.scalars(stmt.order_by(desc(AuditLog.created_at)).offset(offset).limit(limit)).all())
+    return {
+        "total": total,
+        "items": [
+            {
+                "id": r.id,
+                "user_id": r.user_id,
+                "action": r.action,
+                "resource_type": r.resource_type,
+                "resource_id": r.resource_id,
+                "details": r.details,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/users/summary")
+def get_admin_users_summary(
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    total_users = int(db.scalar(select(func.count(User.id))) or 0)
+    active_users = int(db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 0)
+    verified_users = int(db.scalar(select(func.count(User.id)).where(User.email_verified.is_(True))) or 0)
+    role_rows = db.execute(select(User.role, func.count(User.id)).group_by(User.role)).all()
+    by_role = {role.value: int(cnt) for role, cnt in role_rows}
+    return {
+        "total_users": total_users,
+        "active_users": active_users,
+        "inactive_users": total_users - active_users,
+        "verified_users": verified_users,
+        "by_role": by_role,
+    }
