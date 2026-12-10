@@ -47,6 +47,7 @@ from app.models.gamification import Badge, UserBadge, XPTransaction
 from app.models.idempotency import BackgroundJob, IdempotencyRecord, RevokedToken
 from app.models.matchmaking import MatchmakingStatus, MatchmakingTicket, PlayerRating
 from app.models.mentorship import MentorProfile, MentorshipSession, MentorshipStatus
+from app.models.mentorship_goals_pr25 import MentorshipGoal
 from app.models.messaging import DirectMessage, ScheduledReminder
 from app.models.notification import Notification, NotificationCategory, NotificationPreference
 from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
@@ -192,4 +193,5 @@ __all__ = [
     "AIUsageQuota",
     "QuizSession",
     "ArenaMatchEvent",
+    "MentorshipGoal",
 ]
