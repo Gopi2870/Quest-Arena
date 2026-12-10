@@ -2,6 +2,11 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.26.0] - Phase 26 Security & Abuse Prevention
+- Added upload validation (`validate_upload_metadata`), SSRF URL guard (`validate_safe_external_url`), and secret pattern scanner (`scan_text_for_secrets`) in `backend/app/core/security_audit.py`.
+- Added `/api/v1/security/v2/validate-upload`, `/validate-webhook-url`, and admin-only `/posture` in `backend/app/api/v1/security_v26.py`.
+- Added `backend/tests/test_security_v26.py` covering path traversal, SVG XSS rejection, SSRF metadata blocking, secret detection, and security posture RBAC (73 backend tests).
+
 ## [v2.25.0] - Phase 25 Advanced Analytics & Data Intelligence
 - Added `compute_challenge_conversion_funnel`, `compute_participant_retention`, `compute_xp_economy_report`, and `compute_category_accuracy` in `backend/app/services/analytics_v25.py`.
 - Added `/api/v1/analytics/v2/conversion-funnel`, `/category-accuracy`, `/retention`, `/xp-economy`, and `/export/platform.csv` in `backend/app/api/v1/analytics_v25.py`.
