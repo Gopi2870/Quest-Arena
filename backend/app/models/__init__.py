@@ -71,6 +71,7 @@ from app.models.tournament import (
     TournamentMatch,
     TournamentStatus,
 )
+from app.models.tournament_v23 import MatchDispute, MatchSchedule, TournamentDivision
 from app.models.user import User, UserRole
 from app.models.webhook import WebhookDelivery, WebhookEndpoint
 
@@ -169,4 +170,7 @@ __all__ = [
     "AIGeneratedDraft",
     "AIModelConfig",
     "AIEvaluationCase",
+    "TournamentDivision",
+    "MatchSchedule",
+    "MatchDispute",
 ]
