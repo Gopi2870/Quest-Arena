@@ -1,12 +1,13 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user
+from app.models.challenge import Challenge
 from app.models.org_ext import CohortMember, OrganizationAnnouncement, OrganizationCohort
 from app.models.organization import OrganizationMember, OrgMemberRole
 from app.models.user import User
@@ -219,3 +220,73 @@ def delete_announcement(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Announcement not found")
     db.delete(ann)
     db.commit()
+
+
+@router.get("/{org_id}/summary")
+def get_organization_summary(
+    org_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id)
+    total_members = int(
+        db.scalar(select(func.count(OrganizationMember.id)).where(OrganizationMember.organization_id == org_id)) or 0
+    )
+    total_cohorts = int(
+        db.scalar(select(func.count(OrganizationCohort.id)).where(OrganizationCohort.organization_id == org_id)) or 0
+    )
+    total_announcements = int(
+        db.scalar(
+            select(func.count(OrganizationAnnouncement.id)).where(
+                OrganizationAnnouncement.organization_id == org_id
+            )
+        )
+        or 0
+    )
+    private_challenges = int(
+        db.scalar(select(func.count(Challenge.id)).where(Challenge.organization_id == org_id)) or 0
+    )
+    role_rows = db.execute(
+        select(OrganizationMember.role, func.count(OrganizationMember.id))
+        .where(OrganizationMember.organization_id == org_id)
+        .group_by(OrganizationMember.role)
+    ).all()
+    return {
+        "organization_id": org_id,
+        "total_members": total_members,
+        "total_cohorts": total_cohorts,
+        "total_announcements": total_announcements,
+        "private_challenges": private_challenges,
+        "members_by_role": {r.value: int(cnt) for r, cnt in role_rows},
+    }
+
+
+@router.get("/{org_id}/members/search")
+def search_organization_members(
+    org_id: int,
+    q: str = Query(default="", max_length=100),
+    role: OrgMemberRole | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_org_role(db, org_id, current_user.id)
+    stmt = (
+        select(OrganizationMember, User.username, User.full_name)
+        .join(User, User.id == OrganizationMember.user_id)
+        .where(OrganizationMember.organization_id == org_id)
+    )
+    if role is not None:
+        stmt = stmt.where(OrganizationMember.role == role)
+    if q.strip():
+        needle = f"%{q.strip()}%"
+        stmt = stmt.where(or_(User.username.ilike(needle), User.full_name.ilike(needle)))
+    rows = db.execute(stmt.order_by(User.username.asc())).all()
+    return [
+        {
+            "user_id": m.user_id,
+            "username": username,
+            "full_name": full_name,
+            "role": m.role.value,
+        }
+        for m, username, full_name in rows
+    ]
