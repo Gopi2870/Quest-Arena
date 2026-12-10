@@ -4,11 +4,15 @@ import random
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.arena_telemetry_pr21 import ArenaMatchEvent
+from app.models.user import User
 from app.services.seed_service import ensure_seed_data
 
 router = APIRouter(tags=["Real-Time Arena"])
@@ -93,16 +97,115 @@ class CreateRoomRequest(BaseModel):
     title: str = "Custom Live Arena"
 
 
+def _record_room_event(
+    db: Session,
+    room_code: str,
+    event_type: str,
+    actor_username: str,
+    payload: dict | None = None,
+) -> ArenaMatchEvent:
+    ev = ArenaMatchEvent(
+        room_code=room_code.strip().upper(),
+        event_type=event_type,
+        actor_username=actor_username,
+        payload_json=payload or {},
+    )
+    db.add(ev)
+    db.commit()
+    db.refresh(ev)
+    return ev
+
+
 @router.get("/arena/rooms")
 def list_arena_rooms():
     return [r.snapshot() for r in arena_manager.rooms.values()]
 
 
 @router.post("/arena/rooms")
-def create_arena_room(payload: CreateRoomRequest):
+def create_arena_room(payload: CreateRoomRequest, db: Session = Depends(get_db)):
     code = f"ARENA-{random.randint(100, 999)}"
     room = arena_manager.get_or_create(code, payload.title)
+    _record_room_event(db, room.code, "arena.room_created", "system", {"title": room.title})
     return room.snapshot()
+
+
+@router.get("/arena/rooms/{room_code}/events")
+def list_room_events(
+    room_code: str,
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    norm = room_code.strip().upper()
+    rows = db.scalars(
+        select(ArenaMatchEvent)
+        .where(ArenaMatchEvent.room_code == norm)
+        .order_by(desc(ArenaMatchEvent.id))
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "id": ev.id,
+            "room_code": ev.room_code,
+            "event_type": ev.event_type,
+            "actor_username": ev.actor_username,
+            "payload": ev.payload_json,
+            "created_at": ev.created_at.isoformat(),
+        }
+        for ev in rows
+    ]
+
+
+@router.post("/arena/rooms/{room_code}/forfeit")
+async def forfeit_arena_room(
+    room_code: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    norm = room_code.strip().upper()
+    room = arena_manager.rooms.get(norm)
+    if not room:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Arena room not found")
+    room.players.pop(current_user.username, None)
+    if len(room.players) <= 1 and room.status == "live":
+        room.status = "finished"
+    _record_room_event(db, norm, "arena.forfeit", current_user.username, {"status": room.status})
+    await arena_manager.broadcast(
+        room,
+        {
+            "type": "room_state",
+            "event": f"{current_user.username} forfeited the match.",
+            "room": room.snapshot(),
+        },
+    )
+    return {"status": "forfeited", "room": room.snapshot()}
+
+
+@router.post("/arena/rooms/{room_code}/rematch")
+async def rematch_arena_room(
+    room_code: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    norm = room_code.strip().upper()
+    room = arena_manager.rooms.get(norm)
+    if not room:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Arena room not found")
+    room.status = "waiting"
+    room.question_index = 0
+    for p in room.players.values():
+        p.score = 0
+        p.combo = 0
+        p.answered = 0
+    _record_room_event(db, norm, "arena.rematch", current_user.username, {"player_count": len(room.players)})
+    await arena_manager.broadcast(
+        room,
+        {
+            "type": "room_state",
+            "event": f"{current_user.username} initiated a rematch!",
+            "room": room.snapshot(),
+        },
+    )
+    return {"status": "reset", "room": room.snapshot()}
 
 
 @router.post("/arena/seed")
