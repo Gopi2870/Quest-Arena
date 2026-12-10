@@ -2,6 +2,11 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.25.0] - Phase 25 Advanced Analytics & Data Intelligence
+- Added `compute_challenge_conversion_funnel`, `compute_participant_retention`, `compute_xp_economy_report`, and `compute_category_accuracy` in `backend/app/services/analytics_v25.py`.
+- Added `/api/v1/analytics/v2/conversion-funnel`, `/category-accuracy`, `/retention`, `/xp-economy`, and `/export/platform.csv` in `backend/app/api/v1/analytics_v25.py`.
+- Added `backend/tests/test_analytics_v25.py` (70 backend tests).
+
 ## [v2.24.0] - Phase 24 Organization & Enterprise Expansion
 - Added `AssessmentCampaign`, `OrganizationTenantConfig`, and `OrganizationAuditLog` models in `backend/app/models/org_v24.py` and migration `0034_org_enterprise_v24`.
 - Added `/api/v1/organizations/v2/{org_id}/bulk-onboard`, `/campaigns`, `/config`, `/audit-logs`, and `/export.csv` with strict tenant isolation in `backend/app/api/v1/org_v24.py`.
