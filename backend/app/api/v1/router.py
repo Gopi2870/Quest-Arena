@@ -44,6 +44,7 @@ from app.api.v1 import (
     teams_v10,
     tournaments,
     tournaments_v9,
+    tournaments_v23,
     users,
     webhooks,
 )
@@ -83,6 +84,7 @@ api_router.include_router(gamification_v8.router)
 api_router.include_router(tournaments.router)
 api_router.include_router(teams_v10.router)
 api_router.include_router(tournaments_v9.router)
+api_router.include_router(tournaments_v23.router)
 api_router.include_router(ai.router)
 api_router.include_router(ai_advanced.router)
 api_router.include_router(ai_v7.router)
