@@ -44,15 +44,17 @@ def enqueue_background_job(
 
 @router.get("/my")
 def list_my_jobs(
+    status_filter: str | None = Query(default=None),
+    job_type: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    jobs = db.scalars(
-        select(BackgroundJob)
-        .where(BackgroundJob.created_by_id == current_user.id)
-        .order_by(BackgroundJob.created_at.desc())
-        .limit(50)
-    ).all()
+    stmt = select(BackgroundJob).where(BackgroundJob.created_by_id == current_user.id)
+    if status_filter:
+        stmt = stmt.where(BackgroundJob.status == status_filter.strip())
+    if job_type:
+        stmt = stmt.where(BackgroundJob.job_type == job_type.strip())
+    jobs = db.scalars(stmt.order_by(BackgroundJob.created_at.desc()).limit(50)).all()
     return [
         {
             "id": j.id,
@@ -152,3 +154,24 @@ def cleanup_idempotency_records(
     res = db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.created_at < cutoff))
     db.commit()
     return {"deleted": int(res.rowcount or 0)}
+
+
+@router.post("/{job_id}/cancel")
+def cancel_background_job(
+    job_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    job = db.get(BackgroundJob, job_id)
+    if not job or (job.created_by_id != current_user.id and current_user.role != UserRole.ADMIN):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    if job.status != "queued":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only queued jobs can be canceled",
+        )
+    job.status = "canceled"
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return {"id": job.id, "status": job.status}
