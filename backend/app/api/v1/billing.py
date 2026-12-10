@@ -5,9 +5,9 @@ import io
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -256,9 +256,39 @@ def cancel_subscription(current_user: User = Depends(get_current_user), db: Sess
 
 
 @router.get("/invoices", response_model=list[InvoiceOut])
-def list_invoices(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    stmt = select(Invoice).where(Invoice.user_id == current_user.id).order_by(Invoice.created_at.desc())
-    return list(db.scalars(stmt).all())
+def list_invoices(
+    tier: SubscriptionTier | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(Invoice).where(Invoice.user_id == current_user.id)
+    if tier is not None:
+        stmt = stmt.where(Invoice.tier == tier)
+    return list(db.scalars(stmt.order_by(Invoice.created_at.desc()).limit(limit)).all())
+
+
+@router.get("/summary")
+def get_billing_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sub = db.scalar(select(Subscription).where(Subscription.user_id == current_user.id))
+    total_invoices = int(
+        db.scalar(select(func.count(Invoice.id)).where(Invoice.user_id == current_user.id)) or 0
+    )
+    total_spent_cents = int(
+        db.scalar(select(func.coalesce(func.sum(Invoice.amount_cents), 0)).where(Invoice.user_id == current_user.id))
+        or 0
+    )
+    return {
+        "tier": sub.tier.value if sub else SubscriptionTier.FREE.value,
+        "status": sub.status.value if sub else SubscriptionStatus.ACTIVE.value,
+        "monthly_ai_quota": sub.monthly_ai_quota if sub else PLANS[SubscriptionTier.FREE]["monthly_ai_quota"],
+        "current_period_end": sub.current_period_end.isoformat() if sub and sub.current_period_end else None,
+        "total_invoices": total_invoices,
+        "total_spent_cents": total_spent_cents,
+    }
 
 
 @router.get("/invoices/export")
