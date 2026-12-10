@@ -2,6 +2,10 @@
 
 All notable verified changes to QuestArena are documented in this file.
 
+## [v2.28.0] - Phase 28 & 29 Documentation & Release Readiness Verification
+- Updated `README.md` with current architecture (`0001 -> 0035` Alembic migrations, `repositories/`, `core/events.py`, `core/logging.py`, `core/cache.py`, `core/security_audit.py`, and Playwright E2E test execution).
+- Completed full end-to-end verification across Ruff, Alembic migrations (`0035_perf_indexes_v27`), backend Pytest, frontend Vitest, TypeScript/Vite production build, and live Playwright E2E.
+
 ## [v2.27.0] - Phase 27 Performance & Scalability
 - Added Alembic migration `0035_perf_indexes_v27` introducing 5 composite/ranking indexes on `submissions`, `notifications`, `xp_transactions`, and `users`.
 - Added thread-safe `TTLCache` and `cache_aside` helper with hit/miss telemetry in `backend/app/core/cache.py`.
