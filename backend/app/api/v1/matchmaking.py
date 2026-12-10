@@ -128,3 +128,34 @@ def record_duel_result(
     w_elo, l_elo = update_elo_ratings(db, winner_id, loser_id)
     db.commit()
     return {"winner_id": winner_id, "winner_elo": w_elo, "loser_id": loser_id, "loser_elo": l_elo}
+
+
+@router.get("/history/my")
+def get_my_matchmaking_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rating = get_or_create_rating(db, current_user.id)
+    tickets = list(
+        db.scalars(
+            select(MatchmakingTicket)
+            .where(MatchmakingTicket.user_id == current_user.id)
+            .order_by(MatchmakingTicket.id.desc())
+            .limit(20)
+        ).all()
+    )
+    return {
+        "elo": rating.elo,
+        "wins": rating.wins,
+        "losses": rating.losses,
+        "tickets": [
+            {
+                "id": t.id,
+                "category": t.category,
+                "elo_snapshot": t.elo_snapshot,
+                "status": t.status.value,
+                "matched_room_code": t.matched_room_code,
+            }
+            for t in tickets
+        ],
+    }
