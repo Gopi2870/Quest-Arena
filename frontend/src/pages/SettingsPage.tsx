@@ -54,20 +54,23 @@ export function SettingsPage() {
   const [verifyTokenInput, setVerifyTokenInput] = useState("");
   const [keyName, setKeyName] = useState("");
   const [newRawKey, setNewRawKey] = useState("");
+  const [checklist, setChecklist] = useState<{ score: number; recommendations: string[] } | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   const loadSecurity = async () => {
-    const [s, k, h, mfa] = await Promise.all([
+    const [s, k, h, mfa, chk] = await Promise.all([
       apiRequest<SessionItem[]>("/users/me/sessions"),
       apiRequest<APIKeyItem[]>("/users/me/api-keys"),
       apiRequest<LoginHistoryItem[]>("/auth/login-history"),
       apiRequest<{ is_enabled: boolean }>("/auth/mfa/status"),
+      apiRequest<{ score: number; recommendations: string[] }>("/security/v2/my-checklist").catch(() => null),
     ]);
     setSessions(s);
     setApiKeys(k);
     setLoginHistory(h);
     setMfaEnabled(mfa.is_enabled);
+    setChecklist(chk);
   };
 
   useEffect(() => {
@@ -193,11 +196,18 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Shield className="w-6 h-6 text-indigo-400" /> Account & Security Settings
-        </h1>
-        <p className="text-slate-400 text-sm">Manage your profile, password, active sessions, and developer API keys.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Shield className="w-6 h-6 text-indigo-400" /> Account & Security Settings
+          </h1>
+          <p className="text-slate-400 text-sm">Manage your profile, password, active sessions, and developer API keys.</p>
+        </div>
+        {checklist && (
+          <Badge tone={checklist.score >= 90 ? "emerald" : "amber"}>
+            Security Score: {checklist.score}/100
+          </Badge>
+        )}
       </div>
 
       {notice && <Alert tone="success">{notice}</Alert>}
