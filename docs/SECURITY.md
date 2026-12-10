@@ -3,7 +3,7 @@
 ## Authentication & Token Lifecycle
 - **Password Hashing**: `passlib` / `bcrypt` password hashing via `app/core/security.py`.
 - **JWT Tokens**: Signed HS256 access tokens (`ACCESS_TOKEN_EXPIRE_MINUTES`) and refresh tokens (`REFRESH_TOKEN_EXPIRE_DAYS`) with `jti` identifiers.
-- **Session Tracking & Revocation**: Active user sessions stored in `user_sessions` (`app/models/auth_ext.py`), supporting device listing and session revocation.
+- **Session Tracking & Revocation**: Active user sessions stored in `user_sessions` (`app/models/auth_ext.py`), and revoked JWT SHA-256 digests enforced in `revoked_tokens` (`app/core/security.py`, `POST /api/v1/auth/logout`).
 - **Auth Cache Protection**: Responses under `/api/v1/auth` include `Cache-Control: no-store`.
 
 ## HTTP Security Headers & Tracing
